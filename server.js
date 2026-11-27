@@ -1,4 +1,15 @@
+const fs = require('fs');
 const path = require('path');
+
+// Carrega o .env (sem dependência extra): PORT, PYTHON_BIN e, opcionalmente, ANTHROPIC_API_KEY.
+const envFile = path.join(__dirname, '.env');
+if (fs.existsSync(envFile)) {
+  for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
+  }
+}
+
 const express = require('express');
 const healthRoutes = require('./src/routes/health.routes');
 const academicRoutes = require('./src/routes/academic.routes');
@@ -31,8 +42,9 @@ if (require.main === module) {
     process.exit(1);
   }
   app.listen(PORT, () => {
-    console.log(`Alerta Evasão v6 rodando em http://localhost:${PORT}`);
+    console.log(`Alerta Evasão v7 rodando em http://localhost:${PORT}`);
     console.log(`Base: ${validation.summary.students} alunos, ${validation.summary.subjects} disciplinas, ${validation.summary.enrollments} matrículas.`);
+    console.log(process.env.ANTHROPIC_API_KEY ? 'Redação com LLM: ativada (ANTHROPIC_API_KEY).' : 'Redação com LLM: desativada (usando o redator local).');
   });
 }
 

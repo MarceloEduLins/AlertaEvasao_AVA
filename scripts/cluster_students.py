@@ -6,8 +6,15 @@ import numpy as np
 import sklearn
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import silhouette_samples, silhouette_score
 from sklearn.preprocessing import StandardScaler
+
+# Garante UTF-8 na conversa com o Node também quando o script é chamado direto no Windows.
+for _stream in (sys.stdin, sys.stdout):
+    try:
+        _stream.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
 
 FEATURES = [
     "avgAttendance",
@@ -76,18 +83,23 @@ def profile_signals(center):
     return signals[:4] or ["indicadores dentro da faixa esperada"]
 
 
-def pca_projection(scaled, labels, rows):
+def pca_projection(scaled, labels, rows, centers_scaled):
+    """Projeção 2D (apenas visual), centróides projetados, variância explicada e cargas."""
     if len(rows) < 2:
-        return [{"studentId": rows[0]["studentId"], "name": rows[0]["name"], "clusterId": int(labels[0]), "x": 0.0, "y": 0.0}] if rows else []
+        point = [{"studentId": rows[0]["studentId"], "name": rows[0]["name"], "clusterId": int(labels[0]), "x": 0.0, "y": 0.0}] if rows else []
+        return point, [], {"explainedVariance": [], "loadings": []}
 
     # PCA não participa do agrupamento: serve apenas para projetar as seis
     # dimensões em duas coordenadas e permitir visualizar os clusters.
-    n_components = 2 if scaled.shape[1] >= 2 else 1
-    coords = PCA(n_components=n_components, random_state=42).fit_transform(scaled)
+    n_components = 2 if scaled.shape[1] >= 2 and len(rows) >= 2 else 1
+    pca = PCA(n_components=n_components, random_state=42)
+    coords = pca.fit_transform(scaled)
+    centers = pca.transform(centers_scaled)
     if n_components == 1:
         coords = np.column_stack([coords[:, 0], np.zeros(len(rows))])
+        centers = np.column_stack([centers[:, 0], np.zeros(len(centers))])
 
-    return [
+    points = [
         {
             "studentId": row["studentId"],
             "name": row["name"],
@@ -97,6 +109,42 @@ def pca_projection(scaled, labels, rows):
         }
         for index, row in enumerate(rows)
     ]
+    centroid_points = [{"clusterId": i, "x": round(float(c[0]), 4), "y": round(float(c[1]), 4)} for i, c in enumerate(centers)]
+    info = {
+        "explainedVariance": [round(float(v), 4) for v in pca.explained_variance_ratio_],
+        "loadings": [
+            {"feature": feature, "label": FEATURE_LABELS[feature], "pc1": round(float(pca.components_[0][i]), 4),
+             "pc2": round(float(pca.components_[1][i]), 4) if n_components > 1 else 0.0}
+            for i, feature in enumerate(FEATURES)
+        ],
+    }
+    return points, centroid_points, info
+
+
+def k_search(scaled, max_k=8):
+    """Inércia (cotovelo) e silhouette para vários k: ajuda a justificar o k escolhido."""
+    results = []
+    upper = min(max_k, len(scaled) - 1)
+    for k in range(2, upper + 1):
+        model = KMeans(n_clusters=k, random_state=42, n_init=10)
+        labels = model.fit_predict(scaled)
+        distinct = len(set(int(x) for x in labels))
+        sil = float(silhouette_score(scaled, labels)) if 1 < distinct < len(scaled) else None
+        results.append({"k": k, "inertia": round(float(model.inertia_), 3), "silhouette": None if sil is None else round(sil, 4)})
+    return results
+
+
+def json_safe(value):
+    """NaN/infinito não existem em JSON: viram null (ex.: variância zero no 1º dia do semestre)."""
+    if isinstance(value, dict):
+        return {k: json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if isinstance(value, (float, np.floating)):
+        return float(value) if np.isfinite(value) else None
+    if isinstance(value, np.integer):
+        return int(value)
+    return value
 
 
 def main():
@@ -130,8 +178,10 @@ def main():
 
     centers_raw = scaler.inverse_transform(centers_scaled)
     silhouette = None
+    sample_silhouette = [None] * len(rows)
     if 1 < k < len(rows) and len(set(int(x) for x in labels)) > 1:
         silhouette = float(silhouette_score(scaled, labels))
+        sample_silhouette = [round(float(v), 4) for v in silhouette_samples(scaled, labels)]
 
     clusters = []
     used_names = Counter()
@@ -141,8 +191,11 @@ def main():
         base_name = profile_name(center)
         used_names[base_name] += 1
         name = base_name if used_names[base_name] == 1 else f"{base_name} {used_names[base_name]}"
+        member_idx = [i for i, label in enumerate(labels) if int(label) == cluster_id]
         clusters.append({
             "id": int(cluster_id),
+            "centerZ": {feature: round(float(centers_scaled[cluster_id][i]), 3) for i, feature in enumerate(FEATURES)},
+            "silhouette": None if silhouette is None else round(float(np.mean([sample_silhouette[i] for i in member_idx])), 4),
             "name": name,
             "size": len(members),
             "members": [{"studentId": m["studentId"], "name": m["name"]} for m in members],
@@ -150,6 +203,7 @@ def main():
             "signals": profile_signals(center),
         })
 
+    projection, centroids, pca_info = pca_projection(scaled, labels, rows, centers_scaled)
     result = {
         "model": {
             "algorithm": "K-Means",
@@ -164,10 +218,26 @@ def main():
             "referenceGrade": 7.0,
             "note": "Agrupamento exploratório não supervisionado. Os nomes dos perfis são interpretações dos centróides, não rótulos treinados. A projeção PCA é apenas visual.",
         },
-        "projection": pca_projection(scaled, labels, rows),
+        "projection": projection,
+        "centroids": centroids,
+        "pca": pca_info,
+        "kSearch": k_search(scaled) if len(rows) >= 4 else [],
+        "silhouetteSamples": [
+            {"studentId": row["studentId"], "name": row["name"], "clusterId": int(labels[i]), "value": sample_silhouette[i]}
+            for i, row in enumerate(rows)
+        ],
+        "featureStats": {
+            feature: {
+                "mean": round(float(matrix[:, i].mean()), 3),
+                "std": round(float(matrix[:, i].std()), 3),
+                "min": round(float(matrix[:, i].min()), 3),
+                "max": round(float(matrix[:, i].max()), 3),
+            }
+            for i, feature in enumerate(FEATURES)
+        },
         "clusters": sorted(clusters, key=lambda c: c["size"], reverse=True),
     }
-    print(json.dumps(result, ensure_ascii=False))
+    print(json.dumps(json_safe(result), ensure_ascii=False, allow_nan=False))
 
 
 if __name__ == "__main__":

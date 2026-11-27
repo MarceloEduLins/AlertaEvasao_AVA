@@ -90,3 +90,76 @@ Content-Type: application/json
 {
   "csv": "id,aluno,disciplina,data,tipo,atividade\nimp-001,ps-53ad92,alg,2026-02-24,acesso,\nimp-001,ps-53ad92,alg,2026-02-24,acesso,\nimp-002,ps-53ad92,alg,2026-02-31,acesso,"
 }
+
+### ——— v7 ———
+
+### Fila por prioridade (com risco previsto e chance de aceite)
+GET http://localhost:3000/api/notifications?status=pending&sort=priority
+
+### Decisão em lote (casos críticos são recusados)
+POST http://localhost:3000/api/notifications/review-batch
+Content-Type: application/json
+
+{
+  "ids": ["ID_1", "ID_2"],
+  "decision": "aceitar",
+  "reviewer": "Tutora Paula"
+}
+
+### Rascunho da mensagem (LLM se ANTHROPIC_API_KEY estiver definida; senão, redator local)
+POST http://localhost:3000/api/notifications/ID_DA_SUGESTAO/draft
+
+### Envios simulados (para alunos) e resumos da tutoria
+GET http://localhost:3000/api/outbox?audience=aluno
+
+### Prévia do resumo semanal da tutoria
+GET http://localhost:3000/api/tutor-digest
+
+### Configurações de proatividade
+GET http://localhost:3000/api/settings
+
+### Liberar/retirar categorias automáticas (vazio = tudo revisado, como na v6)
+PATCH http://localhost:3000/api/settings
+Content-Type: application/json
+
+{
+  "autoKinds": ["prazo", "retomada", "frequencia_lembrete"],
+  "followUpDays": 7
+}
+
+### Preferências de contato do aluno
+PATCH http://localhost:3000/api/students/s1/preferences
+Content-Type: application/json
+
+{
+  "channel": "whatsapp",
+  "horario": "noite",
+  "fimDeSemana": false,
+  "autoMessages": true
+}
+
+### Portal do aluno
+GET http://localhost:3000/api/students/s1/portal
+
+### Assistente do aluno
+POST http://localhost:3000/api/students/s1/assistant
+Content-Type: application/json
+
+{
+  "message": "Monta um plano de estudo"
+}
+
+### Grupos de estudo sugeridos
+GET http://localhost:3000/api/classes/cc1a/study-groups
+
+### Modelo de previsão de queda (2 semanas)
+GET http://localhost:3000/api/ai/risk
+
+### Modelo de chance de aceite e recomendações
+GET http://localhost:3000/api/ai/acceptance
+
+### Impacto: efetividade, descarte, equidade e séries semanais
+GET http://localhost:3000/api/impact
+
+### Demonstração: decidir as pendentes com uma política fictícia de tutoria
+POST http://localhost:3000/api/demo/simulate-reviews

@@ -1,6 +1,6 @@
 {
   "name": "alerta-evasao",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "private": true,
   "description": "Sugestões de apoio revisáveis a partir de eventos do AVA: agregados semanais com deduplicação, completude da coleta, pendências por prazo e revisão humana. Dados sintéticos.",
   "main": "server.js",
@@ -14,7 +14,7 @@
     "check:all": "npm run check:data && npm test && npm run check:ai"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20.10"
   },
   "dependencies": {
     "express": "^4.21.2"

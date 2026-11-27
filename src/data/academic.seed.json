@@ -484,7 +484,17 @@
       "scenario": "proactive_demo",
       "registration": "CC260001",
       "semester": 1,
-      "pseudoId": "ps-f7117a"
+      "pseudoId": "ps-f7117a",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s2",
@@ -495,7 +505,17 @@
       "focus": false,
       "registration": "CC260002",
       "semester": 1,
-      "pseudoId": "ps-8a0f8a"
+      "pseudoId": "ps-8a0f8a",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s3",
@@ -506,7 +526,17 @@
       "focus": false,
       "registration": "CC260003",
       "semester": 1,
-      "pseudoId": "ps-934e66"
+      "pseudoId": "ps-934e66",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "push",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s4",
@@ -517,7 +547,17 @@
       "focus": false,
       "registration": "CC260004",
       "semester": 1,
-      "pseudoId": "ps-380108"
+      "pseudoId": "ps-380108",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": true
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Vestibular"
+      }
     },
     {
       "id": "s5",
@@ -528,7 +568,17 @@
       "focus": false,
       "registration": "CC260005",
       "semester": 1,
-      "pseudoId": "ps-524359"
+      "pseudoId": "ps-524359",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s6",
@@ -539,7 +589,17 @@
       "focus": false,
       "registration": "CC260006",
       "semester": 1,
-      "pseudoId": "ps-53ad92"
+      "pseudoId": "ps-53ad92",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "whatsapp",
+        "horario": "tarde",
+        "fimDeSemana": true
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s7",
@@ -550,7 +610,17 @@
       "focus": false,
       "registration": "CC260007",
       "semester": 1,
-      "pseudoId": "ps-1c2805"
+      "pseudoId": "ps-1c2805",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "tarde",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s8",
@@ -561,7 +631,17 @@
       "focus": false,
       "registration": "CC260008",
       "semester": 1,
-      "pseudoId": "ps-75a57d"
+      "pseudoId": "ps-75a57d",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s9",
@@ -572,7 +652,17 @@
       "focus": false,
       "registration": "CC260009",
       "semester": 1,
-      "pseudoId": "ps-0730aa"
+      "pseudoId": "ps-0730aa",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s10",
@@ -583,7 +673,17 @@
       "focus": false,
       "registration": "CC260010",
       "semester": 1,
-      "pseudoId": "ps-a99e12"
+      "pseudoId": "ps-a99e12",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "push",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s11",
@@ -594,7 +694,17 @@
       "focus": false,
       "registration": "CC260011",
       "semester": 1,
-      "pseudoId": "ps-aa299a"
+      "pseudoId": "ps-aa299a",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "tarde",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Vestibular"
+      }
     },
     {
       "id": "s12",
@@ -605,7 +715,17 @@
       "focus": false,
       "registration": "CC260012",
       "semester": 1,
-      "pseudoId": "ps-ff6e01"
+      "pseudoId": "ps-ff6e01",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "tarde",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s13",
@@ -616,7 +736,17 @@
       "focus": false,
       "registration": "CC260013",
       "semester": 1,
-      "pseudoId": "ps-f31671"
+      "pseudoId": "ps-f31671",
+      "preferences": {
+        "autoMessages": false,
+        "channel": "email",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "Vestibular"
+      }
     },
     {
       "id": "s14",
@@ -627,7 +757,17 @@
       "focus": false,
       "registration": "CC260014",
       "semester": 1,
-      "pseudoId": "ps-1d77ab"
+      "pseudoId": "ps-1d77ab",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "tarde",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s15",
@@ -638,7 +778,17 @@
       "focus": false,
       "registration": "CC260015",
       "semester": 1,
-      "pseudoId": "ps-18611a"
+      "pseudoId": "ps-18611a",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "push",
+        "horario": "tarde",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Vestibular"
+      }
     },
     {
       "id": "s16",
@@ -649,7 +799,17 @@
       "focus": false,
       "registration": "CC260016",
       "semester": 1,
-      "pseudoId": "ps-a48935"
+      "pseudoId": "ps-a48935",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "push",
+        "horario": "tarde",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s17",
@@ -660,7 +820,17 @@
       "focus": false,
       "registration": "CC260017",
       "semester": 1,
-      "pseudoId": "ps-00bba7"
+      "pseudoId": "ps-00bba7",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "noite",
+        "fimDeSemana": true
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s18",
@@ -671,7 +841,17 @@
       "focus": false,
       "registration": "CC260018",
       "semester": 1,
-      "pseudoId": "ps-faed69"
+      "pseudoId": "ps-faed69",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "whatsapp",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s19",
@@ -682,7 +862,17 @@
       "focus": false,
       "registration": "CC260019",
       "semester": 1,
-      "pseudoId": "ps-4e8e62"
+      "pseudoId": "ps-4e8e62",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s20",
@@ -693,7 +883,17 @@
       "focus": false,
       "registration": "CC260020",
       "semester": 1,
-      "pseudoId": "ps-d06ffe"
+      "pseudoId": "ps-d06ffe",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s21",
@@ -704,7 +904,17 @@
       "focus": false,
       "registration": "CC260021",
       "semester": 1,
-      "pseudoId": "ps-b002f2"
+      "pseudoId": "ps-b002f2",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "tarde",
+        "fimDeSemana": true
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s22",
@@ -715,7 +925,17 @@
       "focus": false,
       "registration": "CC260022",
       "semester": 1,
-      "pseudoId": "ps-6234a1"
+      "pseudoId": "ps-6234a1",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s23",
@@ -726,7 +946,17 @@
       "focus": false,
       "registration": "CC260023",
       "semester": 1,
-      "pseudoId": "ps-2be1eb"
+      "pseudoId": "ps-2be1eb",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "whatsapp",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s24",
@@ -737,7 +967,17 @@
       "focus": false,
       "registration": "CC260024",
       "semester": 1,
-      "pseudoId": "ps-09cdf2"
+      "pseudoId": "ps-09cdf2",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s25",
@@ -750,7 +990,17 @@
       "semester": 1,
       "pseudoId": "ps-7c2673",
       "avaHistoryFrom": "2026-04-13",
-      "scenario": "late_ava_history"
+      "scenario": "late_ava_history",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "push",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s26",
@@ -761,7 +1011,17 @@
       "focus": false,
       "registration": "CC260026",
       "semester": 1,
-      "pseudoId": "ps-37e4a4"
+      "pseudoId": "ps-37e4a4",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": true
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Vestibular"
+      }
     },
     {
       "id": "s27",
@@ -772,7 +1032,17 @@
       "focus": false,
       "registration": "CC260027",
       "semester": 1,
-      "pseudoId": "ps-a278fb"
+      "pseudoId": "ps-a278fb",
+      "preferences": {
+        "autoMessages": false,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s28",
@@ -783,7 +1053,17 @@
       "focus": false,
       "registration": "CC260028",
       "semester": 1,
-      "pseudoId": "ps-d22128"
+      "pseudoId": "ps-d22128",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "manha",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "ENEM"
+      }
     },
     {
       "id": "s29",
@@ -794,7 +1074,17 @@
       "focus": false,
       "registration": "CC260029",
       "semester": 1,
-      "pseudoId": "ps-d69716"
+      "pseudoId": "ps-d69716",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "email",
+        "horario": "noite",
+        "fimDeSemana": true
+      },
+      "perfil": {
+        "trabalha": false,
+        "ingresso": "Transferência"
+      }
     },
     {
       "id": "s30",
@@ -805,7 +1095,17 @@
       "focus": false,
       "registration": "CC260030",
       "semester": 1,
-      "pseudoId": "ps-4bbb27"
+      "pseudoId": "ps-4bbb27",
+      "preferences": {
+        "autoMessages": true,
+        "channel": "whatsapp",
+        "horario": "noite",
+        "fimDeSemana": false
+      },
+      "perfil": {
+        "trabalha": true,
+        "ingresso": "Transferência"
+      }
     }
   ],
   "enrollments": [
@@ -2612,7 +2912,7 @@
   ],
   "notifications": [],
   "meta": {
-    "version": "6.0.0",
+    "version": "7.0.0",
     "datasetType": "synthetic-demo",
     "description": "Turma fictícia completa para demonstração acadêmica do Alerta Evasão. Eventos do AVA usam pseudônimos.",
     "students": 30,
@@ -3051,5 +3351,86 @@
       "title": "Atividade 8 de Leitura e Escrita",
       "dueDate": "2026-06-12"
     }
-  ]
+  ],
+  "settings": {
+    "autonomy": {
+      "autoKinds": [
+        "prazo",
+        "retomada",
+        "frequencia_lembrete"
+      ]
+    },
+    "reminderLeadDays": 2,
+    "followUpDays": 7,
+    "escalation": true,
+    "riskSuggestionThreshold": 0.5,
+    "sendTimes": {
+      "manha": "09:30",
+      "tarde": "14:00",
+      "noite": "19:30"
+    },
+    "quietHours": {
+      "start": "21:00",
+      "end": "08:00"
+    }
+  },
+  "support": {
+    "tutor": {
+      "name": "Tutoria do 1º período",
+      "email": "tutoria.cc1@exemplo.edu",
+      "horario": "seg a sex, 13h às 17h"
+    },
+    "coordination": {
+      "name": "Coordenação do curso",
+      "email": "coordenacao.cc@exemplo.edu"
+    },
+    "monitoria": [
+      {
+        "subjectId": "alg",
+        "dia": "Terça",
+        "horario": "13:30–15:00",
+        "local": "Laboratório 3",
+        "monitor": "Monitoria de Algoritmos"
+      },
+      {
+        "subjectId": "exp",
+        "dia": "Quarta",
+        "horario": "14:00–15:30",
+        "local": "Sala de projetos",
+        "monitor": "Monitoria de Experiência Criativa"
+      },
+      {
+        "subjectId": "fil",
+        "dia": "Quinta",
+        "horario": "12:30–13:30",
+        "local": "Sala 204",
+        "monitor": "Grupo de leitura de Filosofia"
+      },
+      {
+        "subjectId": "dec",
+        "dia": "Segunda",
+        "horario": "13:30–14:30",
+        "local": "Biblioteca",
+        "monitor": "Monitoria de Descoberta da Computação"
+      },
+      {
+        "subjectId": "mod",
+        "dia": "Quinta",
+        "horario": "14:00–15:30",
+        "local": "Laboratório de Física",
+        "monitor": "Monitoria de Física"
+      },
+      {
+        "subjectId": "lea",
+        "dia": "Sexta",
+        "horario": "13:00–14:00",
+        "local": "Centro de Escrita",
+        "monitor": "Centro de Escrita Acadêmica"
+      }
+    ]
+  },
+  "outbox": [],
+  "ai": {
+    "clusterCache": null
+  }
 }

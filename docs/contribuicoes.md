@@ -10,3 +10,7 @@ Divisão definida pelo professor nas Aulas 08–11 (equipe 08). Cada integrante 
 Integração entre as partes: o agregado de Miguel (`{ eventos, diasAtivos, entregas }` ou `null` quando desconhecido) é a entrada de `suggest()` de Marcelo. O contrato está em `docs/contrato_dados.md`, seções 2 a 5.
 
 > Ajuste esta tabela se a divisão real do trabalho tiver sido diferente.
+
+## v7
+
+As funcionalidades da v7 (níveis de autonomia, escalonamento, modelos de IA, portal do aluno, impacto e gráficos dos perfis) ficam em `src/services/ml.js` e `src/services/{proactive,outreach,risk-model,acceptance-model,profiles,writer,support,impact}.service.js` e `public/js/{views-v7,charts}.js`, com testes T22–T36. Registre aqui quem apresenta cada parte.

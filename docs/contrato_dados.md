@@ -87,3 +87,39 @@ Estados: `pending_review` → `approved` (aceitar) | `adjusted` (ajustar, guarda
 | `PATCH /api/students/:id/subjects/:subjectId` | `absences`, `classesHeld` inteiros ≥ 0; `lastAvaAccess` data válida e não posterior à data simulada; notas não podem ser alteradas |
 | `GET /api/ava/events` | `studentId` e `week` (AAAA-MM-DD) obrigatórios |
 | Corpo JSON malformado | 400 "Corpo da requisição não é um JSON válido" |
+
+## 8. Contatos (v7)
+
+Cada item de `notifications[]` passa a ter:
+
+| Campo | Valores |
+|---|---|
+| `kind` | `prazo`, `frequencia_lembrete`, `retomada`, `frequencia`, `nota`, `inatividade`, `ava_semana`, `previsao`, `escalonamento`, `resumo`, `manual` |
+| `tier` | `informativo`, `incentivo`, `atencao`, `critico`, `coordenacao` |
+| `status` | `auto_sent`, `pending_review`, `approved`, `adjusted`, `discarded`, `superseded` |
+| `autonomy` | `{ auto, reason, optOut? }` |
+| `delivery` | `{ channel, date, time, sendAt, shiftedFromWeekend, simulated: true }` (automáticos e aprovados de atenção) |
+| `humanContact` | `{ date, by, note }` (crítico/coordenação aprovados) |
+| `followUp` | `{ from, checkOn, stage (1–4), result: null \| "reagiu" \| "escalado" \| "sem_reacao", reactedOn, escalatedTo? }` |
+| `escalatedFrom` | IDs dos contatos sem reação que originaram o escalonamento |
+| `supersededBy` / `inherited` | ligação entre a sugestão substituída e a nova |
+| `ai` | `{ risk, riskLevel, profile, profileSource ("kmeans" \| "regra"), strategy }` |
+| `activityIds` | atividades lembradas (apenas `prazo`) |
+
+Na listagem `GET /api/notifications`, as pendentes recebem ainda `priority`, `risk` e `acceptance` (calculados na hora, não gravados).
+
+## 9. Preferências, configurações e apoio (v7)
+
+`students[].preferences`: `{ autoMessages: boolean, channel: "email" | "push" | "whatsapp", horario: "manha" | "tarde" | "noite", fimDeSemana: boolean }` — `PATCH /api/students/:id/preferences` valida canal e horário (400).
+
+`students[].perfil` (sintético): `{ trabalha: boolean, ingresso: "ENEM" | "Vestibular" | "Transferência" }`, usado só na análise de equidade.
+
+`settings`: `autonomy.autoKinds[]`, `reminderLeadDays` (1–7), `followUpDays` (3–21), `escalation`, `riskSuggestionThreshold` (0,2–0,95), `sendTimes` e `quietHours` (HH:MM). `PATCH /api/settings` recusa categorias desconhecidas e `escalonamento`, `resumo` e `manual` como automáticas (400).
+
+`support`: tutoria, coordenação e monitorias por disciplina (dia, horário, local) — fonte das ofertas concretas nas mensagens.
+
+`outbox[]`: resumos semanais da tutoria `{ id, type: "tutor_digest", date, to, subject, body, stats, students[] }`.
+
+`POST /api/notifications/review-batch`: `ids[]` (1–200), `decision` `aceitar` | `descartar`, `reviewer`, `note` (obrigatória para descartar). Casos críticos recusados (400); itens já decididos ou substituídos voltam em `skipped`.
+
+`POST /api/students/:id/assistant`: `message` de 1 a 500 caracteres (400).

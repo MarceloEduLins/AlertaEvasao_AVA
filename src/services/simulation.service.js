@@ -3,8 +3,13 @@ const academic = require('./academic.service');
 const notificationService = require('./notification.service');
 const avaRules = require('./ava-rules');
 const avaService = require('./ava.service');
+const proactive = require('./proactive.service');
+const outreach = require('./outreach.service');
 
 const DAY = 86400000;
+
+/** "1 atividade", "2 atividades" (em vez de "atividade(s)"). */
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function parseDate(value) { return new Date(`${value}T12:00:00Z`); }
 function iso(date) { return new Date(date).toISOString().slice(0, 10); }
@@ -59,6 +64,8 @@ function simulateOneDay(data, date, ctx) {
   }
 
   simulateAvaDay(data, date, ctx);
+  // Lembretes antecipados de prazo: avaliados todo dia, com o que já foi exportado até hoje.
+  outreach.dailyReminders(data, date, ctx);
 }
 
 // Cada aluno estuda cada disciplina em ~3 dias fixos da semana; a "regularidade" é a chance
@@ -75,10 +82,20 @@ function studyDays(student, subjectId) {
   return new Set(days);
 }
 
-function studyRegularity(student, date) {
+// Efeito do contato: depois de um lembrete ou mensagem (até 6 dias), o aluno fica um pouco
+// mais propenso a estudar. É um efeito simulado e modesto, só para o acompanhamento ter o que medir.
+const NUDGE_BOOST = 0.25;
+function recentlyContacted(ctx, student, date) {
+  const dates = ctx?.contacts?.get(student.id);
+  if (!dates?.length) return false;
+  return dates.some((d) => { const diff = (parseDate(date) - parseDate(d)) / DAY; return diff >= 0 && diff <= 6; });
+}
+
+function studyRegularity(student, date, ctx) {
   if (student.focus && compareDate(date, '2026-05-10') >= 0 && compareDate(date, '2026-06-01') < 0) return 0;
-  if (student.archetype === 'ava_disengagement' && compareDate(date, '2026-04-20') >= 0) return 0.15;
-  return STUDY_REGULARITY[student.archetype] ?? 0.8;
+  let base = STUDY_REGULARITY[student.archetype] ?? 0.8;
+  if (student.archetype === 'ava_disengagement' && compareDate(date, '2026-04-20') >= 0) base = 0.15;
+  return recentlyContacted(ctx, student, date) ? Math.min(0.97, base + NUDGE_BOOST) : base;
 }
 const BROWSE_TYPES = ['acesso', 'material', 'forum'];
 const DUPLICATE_EXPORT_CHANCE = 0.03;
@@ -88,7 +105,18 @@ function buildAvaContext(data) {
   const existing = repository.readEvents();
   const delivered = new Set();
   for (const event of existing) if (event.tipo === 'entrega') delivered.add(`${event.aluno}|${event.atividade}`);
-  return { newEvents: [], delivered, deliveries: new Map() };
+  return {
+    newEvents: [],
+    delivered,
+    deliveries: new Map(),
+    // v7: índice do que o sistema já recebeu (para lembretes) e contatos recentes (efeito do lembrete).
+    index: proactive.buildEventIndex(existing),
+    contacts: outreach.contactDatesByStudent(data),
+    featureRows: outreach.featureRowsById(data, data.simulation.currentDate),
+    seq: 0,
+    autoSent: 0,
+    suppressed: 0
+  };
 }
 
 function incidentFor(data, date) {
@@ -122,7 +150,7 @@ function simulateAvaDay(data, date, ctx) {
 
   data.students.forEach((student) => {
     const weekday = (parseDate(date).getUTCDay() + 6) % 7;
-    const regularity = studyRegularity(student, date);
+    const regularity = studyRegularity(student, date, ctx);
     const dayEvents = [];
     let counter = 0;
     const makeEvent = (subjectId, tipo, extra = {}) => {
@@ -165,6 +193,7 @@ function simulateAvaDay(data, date, ctx) {
     const exported = dayEvents.filter((event) => !silentSubjects.has(event.disciplina));
     exported.forEach((event) => {
       ctx.newEvents.push(event);
+      proactive.addEventToIndex(ctx.index, event);
       // Reexportação ocasional do mesmo evento: o agregador precisa contar uma vez pelo ID.
       if (hashFloat(`${event.id}|dup`) < DUPLICATE_EXPORT_CHANCE) ctx.newEvents.push({ ...event });
     });
@@ -259,7 +288,7 @@ function processCalendarEvents(data, from, to) {
           }
         }
         const mean = grades.reduce((a,b)=>a+b,0)/grades.length;
-        appendLog(data, { date:ra.releaseDate, kind:'result', tone:below >= Math.ceil(data.students.length*0.35)?'warning':'neutral', title:`Resultados liberados • ${ra.id} de ${subject.name}`, detail:`Média da turma: ${mean.toFixed(1)}. ${below} de ${data.students.length} alunos ficaram abaixo de 7,0.` });
+        appendLog(data, { date:ra.releaseDate, kind:'result', tone:below >= Math.ceil(data.students.length*0.35)?'warning':'neutral', title:`Resultados liberados • ${ra.id} de ${subject.name}`, detail:`Média da turma: ${mean.toFixed(1).replace('.', ',')}. ${below} de ${data.students.length} alunos ficaram abaixo de 7,0.` });
         data.simulation.processedCalendarEvents.push(releaseKey);
       }
     }
@@ -299,62 +328,26 @@ function applyFocusStory(data, from, to) {
   }
 }
 
-function eventFingerprint(candidate) {
-  return [candidate.studentId,candidate.subjectId,candidate.type,candidate.level,candidate.reference||''].join('|');
-}
+const CHANNEL_LABEL = { email: 'e-mail', push: 'notificação no app', whatsapp: 'WhatsApp institucional' };
+const brDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—');
+const TIER_LABEL = { informativo: 'Lembrete automático', incentivo: 'Incentivo automático', atencao: 'Sugestão para revisão', critico: 'Caso crítico para revisão', coordenacao: 'Encaminhamento à coordenação' };
 
-/**
- * Gera SUGESTÕES de apoio para revisão humana. Nada é enviado ao aluno:
- * cada sugestão fica com status `pending_review` até um responsável aceitar,
- * ajustar ou descartar (ver POST /api/notifications/:id/review).
- */
-function autoNotifications(data, date) {
-  repository.writeData(data);
-  const fresh = repository.readDataForUpdate();
-  fresh.simulation.notificationFingerprints ||= [];
-  const created=[];
-
-  for (const student of fresh.students) {
-    const profile = academic.getStudentProfile(student.id, parseDate(date));
-    const weekly = avaService.getStudentWeekly(student.id, { referenceDate: date });
-    const rawCandidates = notificationService.buildCandidates(student, profile, weekly);
-
-    // Anti-spam: elimina sinais que já viraram sugestão e, se vários surgirem
-    // no mesmo avanço, consolida tudo em uma única sugestão-resumo.
-    const candidates=rawCandidates.filter((candidate)=>!fresh.simulation.notificationFingerprints.includes(eventFingerprint(candidate)));
-    if(!candidates.length) continue;
-
-    const notification=notificationService.buildDigestNotification(student,candidates,date);
-    if(!notification) continue;
-
-    // Cooldown: lembretes/atenções aguardam ao menos 5 dias desde a última sugestão
-    // do aluno. Situações críticas entram na fila imediatamente.
-    const previous=[...(fresh.notifications||[])]
-      .filter((item)=>item.studentId===student.id && item.simulatedDate)
-      .sort((a,b)=>String(b.simulatedDate).localeCompare(String(a.simulatedDate)))[0];
-    const daysSinceLast=previous ? Math.floor((parseDate(date)-parseDate(previous.simulatedDate))/DAY) : Infinity;
-    if(notification.level!=='critical' && daysSinceLast<5) continue;
-
-    candidates.forEach((candidate)=>fresh.simulation.notificationFingerprints.push(eventFingerprint(candidate)));
-
-    const n={
-      id:`n${date.replace(/-/g,'')}${student.id}${created.length}`,
-      createdAt:new Date().toISOString(),
-      simulatedDate:date,
-      status:'pending_review',
-      origin:'automatic_suggestion',
-      to:student.email,
-      studentId:student.id,
-      subjectId:notification.subjectId || candidates[0]?.subjectId || null,
-      evidence:notificationService.buildEvidence(weekly, candidates),
-      ...notification
-    };
-    fresh.notifications.unshift(n); created.push(n);
-    if (student.focus) appendLog(fresh,{date,kind:'notification',tone:notification.level==='critical'?'danger':'warning',studentId:student.id,title:`Sugestão de apoio aguardando revisão: ${notification.subject}`,detail:'Nada foi enviado. Um responsável precisa aceitar, ajustar ou descartar.'});
+/** Registra na linha do tempo o que aconteceu com a aluna-foco (para a demonstração). */
+function logFocusOutreach(data, items) {
+  const focus = data.simulation.focusStudentId;
+  for (const n of items.filter((item) => item.studentId === focus).slice(0, 4)) {
+    const auto = n.status === 'auto_sent';
+    appendLog(data, {
+      date: n.simulatedDate,
+      kind: 'notification',
+      tone: ['critico', 'coordenacao'].includes(n.tier) ? 'danger' : auto ? 'success' : 'warning',
+      studentId: n.studentId,
+      title: `${TIER_LABEL[n.tier] || 'Sugestão'}: ${n.subject}`,
+      detail: auto
+        ? `Envio simulado por ${CHANNEL_LABEL[n.delivery?.channel] || 'e-mail'} em ${brDate(n.delivery?.date)} às ${n.delivery?.time}. Acompanhamento até ${brDate(n.followUp?.checkOn)}.`
+        : n.origin === 'escalation' ? 'O contato anterior não teve reação: o caso subiu um degrau e aguarda decisão humana.' : 'Aguardando decisão da tutoria (aceitar, ajustar ou descartar).'
+    });
   }
-
-  repository.writeData(fresh);
-  return {data:fresh,created};
 }
 
 function getUpcomingEvents(data, afterDate, limit=8) {
@@ -381,7 +374,7 @@ function getStatus() {
     subjects:data.subjects,
     focusStudent:studentById(data,data.simulation.focusStudentId),
     upcoming:getUpcomingEvents(data,current,10),
-    recentActivity:(data.simulation.activityLog||[]).slice(0,20),
+    recentActivity:[...(data.simulation.activityLog||[])].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,20),
     notifications:(data.notifications||[]).slice(0,10)
   };
 }
@@ -398,6 +391,7 @@ function advance(days=7) {
   const previousNotificationIds=new Set((data.notifications||[]).map((item)=>item.id));
 
   const ctx=buildAvaContext(data);
+  const notificationsBefore=new Set((data.notifications||[]).map((item)=>item.id));
   let cursor=addDays(from,1);
   while (compareDate(cursor,to)<=0) {
     simulateOneDay(data,cursor,ctx);
@@ -410,10 +404,12 @@ function advance(days=7) {
   data.simulation.currentDate=to;
   data.simulation.week=Math.floor((parseDate(to)-parseDate(data.simulation.startDate))/(7*DAY))+1;
   appendLog(data,{date:to,kind:'time',tone:'neutral',title:`Simulação avançou para ${to}`,detail:`Semana ${data.simulation.week} do semestre demonstrativo.`});
+  logFocusOutreach(data,(data.notifications||[]).filter((item)=>!notificationsBefore.has(item.id)));
   repository.writeData(data);
 
-  const notificationResult=autoNotifications(data,to);
-  const fresh=notificationResult.data;
+  const outreachResult=outreach.afterAdvance(from,to,ctx);
+  const fresh=outreachResult.data;
+  logFocusOutreach(fresh,[...outreachResult.escalations,...outreachResult.created]);
   const newRelevantActivity=(fresh.simulation.activityLog||[])
     .filter((item)=>!previousLogIds.has(item.id) && item.kind!=='time');
   const highlights=newRelevantActivity
@@ -427,11 +423,15 @@ function advance(days=7) {
     to,
     days:actualDays,
     eventCount:newRelevantActivity.length,
-    notificationCount:newNotifications.length,
+    notificationCount:newNotifications.filter((item)=>item.status==='pending_review').length,
+    autoSent:newNotifications.filter((item)=>item.status==='auto_sent').length,
+    escalations:outreachResult.escalations.length,
+    suppressedByOptOut:outreachResult.suppressed,
+    tutorDigest:outreachResult.digest ? { id:outreachResult.digest.id, subject:outreachResult.digest.subject } : null,
     highlights,
     message:highlights.length
-      ? `O calendário avançou ${actualDays} dia(s) e ${newRelevantActivity.length} evento(s) relevante(s) foram processados.`
-      : `O calendário avançou ${actualDays} dia(s). Nenhum marco acadêmico relevante ocorreu neste intervalo.`
+      ? `O calendário avançou ${plural(actualDays, 'dia', 'dias')} e ${newRelevantActivity.length === 1 ? '1 marco acadêmico foi processado' : `${newRelevantActivity.length} marcos acadêmicos foram processados`}.`
+      : `O calendário avançou ${plural(actualDays, 'dia', 'dias')}. Nenhum marco acadêmico ocorreu neste intervalo.`
   };
   repository.writeData(fresh);
   return getStatus();

@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { state, rememberReviewer } from './state.js';
 import { esc, empty, shortSubject } from './ui.js';
 import * as views from './views.js';
+import * as v7 from './views-v7.js';
 
 const $ = (sel) => document.querySelector(sel);
 const viewEl = $('#view');
@@ -20,10 +21,12 @@ function toast(message, { error = false } = {}) {
 }
 
 async function loadCore() {
-  const [simulation, dashboard, avaOverview, pending] = await Promise.all([
-    api.simulation(), api.dashboard(state.classId), api.avaOverview(state.classId), api.notifications({ status: 'pending' })
+  const [simulation, dashboard, avaOverview, pending, risk, impact] = await Promise.all([
+    api.simulation(), api.dashboard(state.classId), api.avaOverview(state.classId), api.notifications({ status: 'pending', sort: 'priority' }),
+    api.risk().catch(() => null), api.impact().catch(() => null)
   ]);
-  Object.assign(state, { simulation, dashboard, avaOverview, pending });
+  Object.assign(state, { simulation, dashboard, avaOverview, pending, risk, impact });
+  if (!state.policy) state.policy = await api.policy().catch(() => null);
   if (!state.selectedStudentId) state.selectedStudentId = simulation.focusStudent?.id || dashboard.students[0]?.student.id || null;
 }
 
@@ -35,42 +38,77 @@ function renderChrome() {
   clockEl.innerHTML = views.clock(state.simulation);
 }
 
-async function render({ focus = false } = {}) {
+// Cada render recebe um número; se outra tela começar a carregar antes desta terminar,
+// o resultado antigo é descartado (evita uma tela lenta sobrescrever a que o usuário abriu).
+let renderSeq = 0;
+async function render({ focus = false, cached = false } = {}) {
+  const token = ++renderSeq;
+  const view = { set innerHTML(html) { if (token === renderSeq) viewEl.innerHTML = html; } };
   renderChrome();
   try {
     if (state.view === 'overview') {
-      viewEl.innerHTML = views.overview({ sim: state.simulation, dashboard: state.dashboard, ava: state.avaOverview, pending: state.pending });
+      const digest = (await api.outbox('tutoria').catch(() => []))[0] || null;
+      view.innerHTML = views.overview({ sim: state.simulation, dashboard: state.dashboard, ava: state.avaOverview, pending: state.pending, risk: state.risk, digest, impact: state.impact });
     } else if (state.view === 'review') {
-      const all = await api.notifications();
+      // Seleção, filtro e agrupamento reaproveitam a lista já carregada (no fim do semestre ela passa de 1 MB).
+      const all = cached && state.reviewCache ? state.reviewCache
+        : (await api.notifications({ sort: state.reviewOrder === 'priority' ? 'priority' : '' })).filter((n) => n.status !== 'auto_sent');
+      state.reviewCache = all;
       const items = state.reviewFilter === 'pending' ? all.filter((n) => n.status === 'pending_review')
-        : state.reviewFilter === 'decided' ? all.filter((n) => n.review) : all;
-      viewEl.innerHTML = views.review({
-        items, filter: state.reviewFilter, reviewer: state.reviewer, studentName, subjectName, editing: state.editing,
-        counts: { pending: all.filter((n) => n.status === 'pending_review').length, decided: all.filter((n) => n.review).length, all: all.length }
+        : state.reviewFilter === 'decided' ? all.filter((n) => n.review)
+          : state.reviewFilter === 'superseded' ? all.filter((n) => n.status === 'superseded') : all;
+      const pendingIds = new Set(all.filter((n) => n.status === 'pending_review').map((n) => n.id));
+      [...state.selected].forEach((id) => { if (!pendingIds.has(id)) state.selected.delete(id); });
+      view.innerHTML = views.review({
+        items, filter: state.reviewFilter, order: state.reviewOrder, group: state.reviewGroup, selected: state.selected,
+        reviewer: state.reviewer, studentName, subjectName, editing: state.editing, today: state.simulation.simulation.currentDate,
+        counts: { pending: pendingIds.size, decided: all.filter((n) => n.review).length, superseded: all.filter((n) => n.status === 'superseded').length, all: all.length }
       });
     } else if (state.view === 'class') {
-      viewEl.innerHTML = views.classView({ dashboard: state.dashboard, ava: state.avaOverview, filter: state.classFilter, search: state.classSearch });
+      view.innerHTML = views.classView({ dashboard: state.dashboard, ava: state.avaOverview, filter: state.classFilter, search: state.classSearch, risk: state.risk });
     } else if (state.view === 'student') {
-      viewEl.innerHTML = '<p class="loading">Carregando aluno…</p>';
+      view.innerHTML = '<p class="loading">Carregando aluno…</p>';
       const id = state.selectedStudentId;
       const [profile, weekly, suggestions] = await Promise.all([api.profile(id), api.avaWeekly(id), api.notifications({ studentId: id })]);
-      viewEl.innerHTML = views.studentView({ profile, weekly, suggestions, sim: state.simulation });
+      const profileName = suggestions.find((n) => n.ai?.profile)?.ai.profile;
+      const strategy = profileName && state.policy ? { profile: profileName, ...state.policy.strategies[profileName] } : null;
+      view.innerHTML = views.studentView({ profile, weekly, suggestions, sim: state.simulation, risk: state.risk?.predictions?.[id] || null, strategy });
+    } else if (state.view === 'portal') {
+      view.innerHTML = '<p class="loading">Carregando portal…</p>';
+      state.portalStudentId ||= state.selectedStudentId;
+      const data = await api.portal(state.portalStudentId);
+      const chat = state.chats[state.portalStudentId] ||= { messages: [], engine: 'local' };
+      view.innerHTML = v7.portal({ data, students: state.dashboard.students.map((p) => p.student), chat });
+      const log = document.getElementById('chat-log'); if (log) log.scrollTop = log.scrollHeight;
+    } else if (state.view === 'outbox') {
+      const items = await api.outbox();
+      view.innerHTML = v7.outbox({ items, audience: state.outboxAudience, kindFilter: state.outboxKind, today: state.simulation.simulation.currentDate, preview: state.digestPreview });
+    } else if (state.view === 'impact') {
+      state.impact = await api.impact();
+      view.innerHTML = v7.impactView({ impact: state.impact });
+    } else if (state.view === 'settings') {
+      view.innerHTML = '<p class="loading">Carregando configurações…</p>';
+      const [settings, status] = await Promise.all([api.settings(), api.systemStatus().catch(() => null)]);
+      view.innerHTML = v7.settingsView({ settings, policy: state.policy, status });
     } else if (state.view === 'collection') {
-      viewEl.innerHTML = views.collection({ ava: state.avaOverview, subjects: state.simulation.subjects, importResult: lastImport });
+      view.innerHTML = views.collection({ ava: state.avaOverview, subjects: state.simulation.subjects, importResult: lastImport });
     } else if (state.view === 'semester') {
-      viewEl.innerHTML = views.semester({ sim: state.simulation });
+      view.innerHTML = views.semester({ sim: state.simulation });
     } else if (state.view === 'clusters') {
-      viewEl.innerHTML = '<p class="loading">Executando K-Means em Python…</p>';
-      const [status, result] = await Promise.all([api.systemStatus(), api.clusters(state.classId)]);
-      viewEl.innerHTML = views.clusters({ result, status });
+      view.innerHTML = `<p class="loading">${state.aiTab === 'kmeans' ? 'Executando K-Means em Python…' : 'Treinando o modelo…'}</p>`;
+      let clusters = null; let clustersError = null;
+      const [status, risk, acceptance, settings] = await Promise.all([api.systemStatus().catch(() => null), api.risk(), api.acceptance(), api.settings()]);
+      if (state.aiTab === 'kmeans') { try { clusters = await api.clusters(state.classId); } catch (error) { clustersError = error.message; } }
+      view.innerHTML = v7.aiPage({ tab: state.aiTab, clusters, clustersError, status, risk, acceptance, policy: state.policy, studentName, subjects: state.simulation.subjects, settings });
     } else if (state.view === 'about') {
+      view.innerHTML = '<p class="loading">Verificando componentes…</p>';
       const status = await api.systemStatus().catch(() => null);
-      viewEl.innerHTML = views.about({ status });
+      view.innerHTML = views.about({ status });
     }
   } catch (error) {
-    viewEl.innerHTML = empty('Não foi possível carregar esta tela', `${error.message} Se a IA estiver indisponível, rode "python -m pip install -r requirements.txt" e "npm run check:ai".`);
+    view.innerHTML = empty('Não foi possível carregar esta tela', `${error.message} Se a IA estiver indisponível, rode "python -m pip install -r requirements.txt" e "npm run check:ai".`);
   }
-  if (focus) viewEl.focus({ preventScroll: true });
+  if (focus && token === renderSeq) viewEl.focus({ preventScroll: true });
 }
 
 async function go(view, extra = {}) {
@@ -111,11 +149,44 @@ async function decide(button) {
     rememberReviewer(reviewer);
     state.editing.delete(id);
     const label = { aceitar: 'Sugestão aceita', ajustar: 'Ajuste salvo', descartar: 'Sugestão descartada' }[decision];
-    toast(`${label}. Decisão registrada; nenhuma mensagem foi enviada.`);
+    toast(`${label}. ${decision === 'descartar' ? 'Nada será enviado.' : 'Envio agendado (simulado) e acompanhamento aberto.'}`);
     await refreshAfterChange();
   } catch (error) {
     toast(error.message, { error: true });
   }
+}
+
+async function batchDecide(decision) {
+  const reviewer = $('#batch-reviewer')?.value.trim();
+  const note = $('#batch-note')?.value.trim();
+  if (!reviewer) { toast('Informe seu nome como responsável.', { error: true }); $('#batch-reviewer')?.focus(); return; }
+  if (decision === 'descartar' && !note) { toast('Para descartar em lote, escreva o motivo.', { error: true }); $('#batch-note')?.focus(); return; }
+  try {
+    const result = await api.reviewBatch({ ids: [...state.selected], decision, reviewer, note });
+    rememberReviewer(reviewer);
+    state.selected.clear();
+    toast(`${result.message}${result.skipped.length ? ` ${result.skipped.length} ignorada(s).` : ''}`);
+    await refreshAfterChange();
+  } catch (error) { toast(error.message, { error: true }); }
+}
+
+async function sendChat(text) {
+  const message = String(text || '').trim();
+  if (!message) return;
+  const id = state.portalStudentId;
+  const chat = state.chats[id] ||= { messages: [], engine: 'local' };
+  chat.messages.push({ from: 'me', text: message });
+  chat.messages.push({ from: 'bot', text: '…' });
+  await render();
+  try {
+    const answer = await api.assistant(id, message);
+    chat.messages[chat.messages.length - 1] = { from: 'bot', text: answer.answer };
+    chat.engine = answer.engine;
+  } catch (error) {
+    chat.messages[chat.messages.length - 1] = { from: 'bot', text: `Não consegui responder agora (${error.message}).` };
+  }
+  await render();
+  $('#chat-input')?.focus();
 }
 
 async function readCsvInput() {
@@ -137,7 +208,7 @@ document.addEventListener('click', async (event) => {
       const result = action === 'advance' ? await api.advance(Number(el.dataset.days)) : await api.nextEvent();
       const last = result.simulation.lastAdvance;
       await refreshAfterChange();
-      toast(last ? `${last.message}${last.notificationCount ? ` ${last.notificationCount} sugestão(ões) nova(s) para revisar.` : ''}` : 'Calendário atualizado.');
+      toast(last ? `${last.message}${last.autoSent ? ` ${last.autoSent === 1 ? '1 lembrete automático' : `${last.autoSent} lembretes automáticos`}.` : ''}${last.notificationCount ? ` ${last.notificationCount === 1 ? '1 sugestão' : `${last.notificationCount} sugestões`} para revisar.` : ''}` : 'Calendário atualizado.');
     });
     renderChrome();
   } else if (action === 'reset') {
@@ -145,7 +216,11 @@ document.addEventListener('click', async (event) => {
     await withBusy(el, async () => {
       await api.reset();
       state.selectedStudentId = null;
+      state.portalStudentId = null;
       state.editing.clear();
+      state.selected.clear();
+      state.chats = {};
+      state.digestPreview = null;
       lastImport = null;
       await refreshAfterChange();
       toast('Semestre reiniciado.');
@@ -190,6 +265,60 @@ document.addEventListener('click', async (event) => {
       drawerRoot.innerHTML = views.eventsDrawer(result, shortSubject(subjectName(el.dataset.subject)));
       drawerRoot.querySelector('.drawer button')?.focus();
     } catch (error) { toast(error.message, { error: true }); }
+  } else if (action === 'review-order') {
+    state.reviewOrder = el.dataset.order; await render();
+  } else if (action === 'review-group') {
+    state.reviewGroup = el.dataset.group; await render({ cached: true });
+  } else if (action === 'toggle-select') {
+    const id = el.dataset.id;
+    if (el.checked) state.selected.add(id); else state.selected.delete(id);
+    await render({ cached: true });
+  } else if (action === 'select-all' || action === 'select-student') {
+    document.querySelectorAll('.select-box').forEach((box) => {
+      const card = box.closest('.review-card');
+      if (action === 'select-student' && !card.closest('.student-group')?.querySelector(`[data-action="select-student"][data-id="${CSS.escape(el.dataset.id)}"]`)) return;
+      state.selected.add(box.dataset.id);
+    });
+    await render({ cached: true });
+  } else if (action === 'clear-selection') {
+    state.selected.clear(); await render({ cached: true });
+  } else if (action === 'batch') {
+    await batchDecide(el.dataset.decision);
+  } else if (action === 'ai-draft') {
+    const id = el.dataset.id;
+    const note = document.getElementById(`draft-note-${id}`);
+    el.setAttribute('aria-busy', 'true');
+    try {
+      const draft = await api.draft(id);
+      const box = document.getElementById(`edit-${id}`);
+      if (box) box.value = draft.body;
+      if (note) note.textContent = draft.engine === 'llm' ? `Reescrito por ${draft.model}. Revise antes de salvar.` : (draft.note || 'Redator local.');
+    } catch (error) { toast(error.message, { error: true }); }
+    el.removeAttribute('aria-busy');
+  } else if (action === 'ai-tab') {
+    state.aiTab = el.dataset.tab; await render();
+  } else if (action === 'open-ai-tab') {
+    state.aiTab = el.dataset.tab; await go('clusters');
+  } else if (action === 'simulate-reviews') {
+    try { const r = await api.simulateReviews(); toast(r.message); await refreshAfterChange(); } catch (error) { toast(error.message, { error: true }); }
+  } else if (action === 'apply-auto') {
+    try {
+      const settings = await api.settings();
+      const kinds = [...new Set([...(settings.autonomy?.autoKinds || []), el.dataset.kind])];
+      await api.saveSettings({ autoKinds: kinds });
+      toast('Categoria liberada para envio automático. Casos críticos continuam na revisão.');
+      await render();
+    } catch (error) { toast(error.message, { error: true }); }
+  } else if (action === 'outbox-audience') {
+    state.outboxAudience = el.dataset.audience; await render();
+  } else if (action === 'digest-preview') {
+    try { state.digestPreview = await api.tutorDigest(); await render(); } catch (error) { toast(error.message, { error: true }); }
+  } else if (action === 'close-preview') {
+    state.digestPreview = null; await render();
+  } else if (action === 'open-portal') {
+    await go('portal', { portalStudentId: el.dataset.id });
+  } else if (action === 'chat-quick') {
+    await sendChat(el.dataset.q);
   } else if (action === 'close-drawer') {
     closeDrawer();
   } else if (action === 'load-demo-csv') {
@@ -206,6 +335,45 @@ document.addEventListener('click', async (event) => {
     }
     await render();
     if (!dry && !lastImport.error) toast(lastImport.mensagem);
+  }
+});
+
+document.addEventListener('change', async (event) => {
+  const el = event.target;
+  if (el.id === 'outbox-kind') { state.outboxKind = el.value; await render(); }
+  if (el.id === 'portal-student') { state.portalStudentId = el.value; await render(); }
+  if (el.name?.startsWith('auto-')) { const label = el.parentElement.querySelector('span'); if (label) label.textContent = el.checked ? 'Automático' : 'Revisão humana'; }
+});
+
+document.addEventListener('submit', async (event) => {
+  const form = event.target.closest('[data-form]');
+  if (!form) return;
+  event.preventDefault();
+  if (form.dataset.form === 'chat') {
+    const input = form.querySelector('#chat-input');
+    const text = input.value;
+    input.value = '';
+    await sendChat(text);
+  } else if (form.dataset.form === 'prefs') {
+    const fd = new FormData(form);
+    try {
+      await api.savePreferences(state.portalStudentId, { autoMessages: fd.get('autoMessages') === 'on', channel: fd.get('channel'), horario: fd.get('horario'), fimDeSemana: fd.get('fimDeSemana') === 'on' });
+      toast('Preferências salvas. Valem para os próximos lembretes.');
+      await render();
+    } catch (error) { toast(error.message, { error: true }); }
+  } else if (form.dataset.form === 'settings') {
+    const fd = new FormData(form);
+    const autoKinds = [...fd.keys()].filter((k) => k.startsWith('auto-')).map((k) => k.slice(5));
+    const payload = {
+      autoKinds,
+      reminderLeadDays: Number(fd.get('reminderLeadDays')),
+      followUpDays: Number(fd.get('followUpDays')),
+      riskSuggestionThreshold: Number(fd.get('riskSuggestionThreshold')),
+      escalation: fd.get('escalation') === 'on',
+      sendTimes: { manha: fd.get('time-manha'), tarde: fd.get('time-tarde'), noite: fd.get('time-noite') },
+      quietHours: { start: fd.get('quiet-start'), end: fd.get('quiet-end') }
+    };
+    try { await api.saveSettings(payload); toast('Configurações salvas.'); await render(); } catch (error) { toast(error.message, { error: true }); }
   }
 });
 

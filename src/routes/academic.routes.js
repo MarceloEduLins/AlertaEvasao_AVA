@@ -1,5 +1,6 @@
 const express = require('express');
 const controller = require('../controllers/academic.controller');
+const proactive = require('../controllers/proactive.controller');
 
 const router = express.Router();
 
@@ -26,5 +27,22 @@ router.get('/classes/:classId/ava-overview', controller.getClassAvaOverview);
 router.get('/ava/events', controller.listAvaEvents);
 router.get('/ava/events/demo-csv', controller.demoCsv);
 router.post('/ava/events/import', controller.importAvaEvents);
+
+// v7 — proatividade em níveis, IA e apoio ao aluno
+router.get('/policy', proactive.getPolicy);
+router.get('/settings', proactive.getSettings);
+router.patch('/settings', proactive.updateSettings);
+router.post('/notifications/review-batch', proactive.reviewBatch);
+router.post('/notifications/:notificationId/draft', proactive.draftNotification);
+router.get('/outbox', proactive.getOutbox);
+router.get('/tutor-digest', proactive.tutorDigestPreview);
+router.patch('/students/:studentId/preferences', proactive.updatePreferences);
+router.get('/students/:studentId/portal', proactive.getPortal);
+router.post('/students/:studentId/assistant', proactive.askAssistant);
+router.get('/classes/:classId/study-groups', proactive.getStudyGroups);
+router.get('/ai/risk', proactive.getRiskModel);
+router.get('/ai/acceptance', proactive.getAcceptanceModel);
+router.get('/impact', proactive.getImpact);
+router.post('/demo/simulate-reviews', proactive.simulateReviews);
 
 module.exports = router;

@@ -6,19 +6,28 @@ const { validateAcademicData } = require('../services/data-validation.service');
 const simulation = require('../services/simulation.service');
 const ava = require('../services/ava.service');
 const avaRules = require('../services/ava-rules');
+const outreach = require('../services/outreach.service');
+const proactive = require('../services/proactive.service');
+const riskModel = require('../services/risk-model.service');
+const acceptance = require('../services/acceptance-model.service');
+const writer = require('../services/writer.service');
 
 
 async function getSystemStatus(_req, res) {
   const dataCheck = validateAcademicData(repository.readData());
   const ai = await checkPython();
+  const llm = writer.llmConfig();
+  const settings = repository.getSettings();
   res.json({
     ok: dataCheck.ok,
-    version: repository.readData().meta?.version || '6.0.0',
+    version: repository.readData().meta?.version || '7.0.0',
     data: dataCheck,
     ai,
+    llm: { enabled: llm.enabled, model: llm.enabled ? llm.model : null },
     notifications: {
-      mode: 'human_review',
-      description: 'O sistema gera sugestões de apoio; nada é enviado. Um responsável aceita, ajusta ou descarta cada sugestão.'
+      mode: 'tiered_autonomy',
+      autoKinds: settings.autonomy?.autoKinds || [],
+      description: 'Lembretes informativos e incentivos saem automaticamente (envio simulado) no canal e horário do aluno; sinais de atenção passam por revisão rápida; casos críticos exigem revisão e contato humano. Nenhum e-mail real é enviado.'
     }
   });
 }
@@ -113,12 +122,29 @@ function generateNotification(req, res) {
   res.status(201).json(created);
 }
 
+/** Acrescenta prioridade, chance de aceite (IA) e risco previsto às sugestões pendentes. */
+function enrich(items) {
+  const today = repository.readData().simulation.currentDate;
+  const risk = riskModel.buildModel();
+  const model = acceptance.buildModel();
+  return items.map((n) => {
+    if (n.status !== 'pending_review') return n;
+    const r = risk.predictions?.[n.studentId] || null;
+    return { ...n, mainReason: outreach.mainReason(n), risk: r ? { prob: r.prob, level: r.level, subjectId: r.subjectId } : null, acceptance: acceptance.acceptanceFor(n, model), priority: proactive.priorityScore(n, { risk: r?.prob, today }) };
+  });
+}
+
 function listNotifications(req, res) {
   let items = repository.listNotifications();
-  const { status, studentId } = req.query;
+  const { status, studentId, sort, kind } = req.query;
   if (status === 'pending') items = items.filter((item) => item.status === 'pending_review');
   else if (status === 'decided') items = items.filter((item) => item.review);
+  else if (status === 'auto') items = items.filter((item) => item.status === 'auto_sent');
+  else if (status === 'superseded') items = items.filter((item) => item.status === 'superseded');
   if (studentId) items = items.filter((item) => item.studentId === studentId);
+  if (kind) items = items.filter((item) => item.kind === kind);
+  items = enrich(items);
+  if (sort === 'priority') items = [...items].sort((a, b) => (b.priority ?? -1) - (a.priority ?? -1) || String(b.simulatedDate).localeCompare(String(a.simulatedDate)));
   res.json(items);
 }
 
@@ -141,15 +167,25 @@ function reviewNotification(req, res) {
     return res.status(400).json({ message: 'O texto ajustado é igual ao original. Use "aceitar" ou altere o texto.' });
   }
   if (decision === 'descartar' && !note) return res.status(400).json({ message: 'Informe o motivo do descarte.' });
+  if (notification.status !== 'pending_review' && !notification.review) {
+    return res.status(409).json({ message: 'Esta sugestão não está mais aguardando revisão (foi substituída por uma mais recente ou enviada automaticamente).', notification });
+  }
 
   const simulatedDate = repository.readData().simulation.currentDate;
   const review = { decision, reviewer, note: note || null, decidedAt: new Date().toISOString(), simulatedDate };
   const finalBody = decision === 'descartar' ? null : decision === 'ajustar' ? editedBody : notification.body;
-  const result = repository.saveReview(notification.id, review, finalBody);
+  const result = repository.saveReview(notification.id, review, finalBody, outreach.onReviewed);
   if (result.error === 'already_reviewed') {
     return res.status(409).json({ message: 'Esta sugestão já foi revisada; a decisão registrada não é sobrescrita.', notification: result.notification });
   }
-  res.json({ ...result.notification, message: 'Decisão registrada. Nenhuma mensagem foi enviada pelo sistema.' });
+  if (result.error === 'not_pending') {
+    return res.status(409).json({ message: 'Esta sugestão não está mais aguardando revisão (foi substituída por uma mais recente ou enviada automaticamente).', notification: result.notification });
+  }
+  const n = result.notification;
+  const message = decision === 'descartar' ? 'Descarte registrado. Nada será enviado.'
+    : n.humanContact ? 'Decisão registrada como contato humano. O acompanhamento verifica a reação do aluno nos próximos dias.'
+      : `Aprovada: envio simulado por ${n.delivery?.channel} em ${n.delivery?.date} às ${n.delivery?.time}. Nenhum e-mail real é enviado.`;
+  res.json({ ...n, message });
 }
 
 function listReviews(_req, res) {
@@ -194,6 +230,9 @@ function importAvaEvents(req, res) {
 async function getClusters(req, res, next) {
   try {
     const result = await clusterClass(req.params.classId);
+    // Guarda o grupo de cada aluno: as estratégias de mensagem usam o perfil do K-Means da data atual.
+    const assignments = Object.fromEntries((result.clusters || []).flatMap((c) => c.members.map((m) => [m.studentId, { clusterId: c.id, name: c.name }])));
+    repository.saveClusterCache({ date: repository.readData().simulation.currentDate, assignments });
     res.json(result);
   } catch (error) {
     next(error);

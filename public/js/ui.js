@@ -30,14 +30,35 @@ export function dateTime(isoString) {
 export const LEVEL = { high: 'Atenção alta', mid: 'Atenção moderada', low: 'Atenção baixa' };
 export const ALERT = { normal: 'Normal', reminder: 'Lembrete', observe: 'Observar', attention: 'Atenção', critical: 'Crítico', unknown: 'Sem histórico' };
 export const WEEKLY = { revisar: 'Revisar apoio', sem_sinal: 'Sem sinal', incompleto: 'Dados incompletos' };
-export const STATUS = { pending_review: 'Aguardando revisão', approved: 'Aceita', adjusted: 'Ajustada', discarded: 'Descartada' };
+export const STATUS = { pending_review: 'Aguardando revisão', approved: 'Aceita', adjusted: 'Ajustada', discarded: 'Descartada', auto_sent: 'Enviada automaticamente', superseded: 'Substituída' };
+export const TIER = { informativo: 'Informativo', incentivo: 'Incentivo', atencao: 'Atenção', critico: 'Crítico', coordenacao: 'Coordenação' };
+export const KIND = {
+  prazo: 'Lembrete de prazo', frequencia_lembrete: 'Lembrete de frequência', retomada: 'Incentivo pela retomada', frequencia: 'Frequência',
+  nota: 'Resultado de RA', inatividade: 'Tempo sem acesso ao AVA', ava_semana: 'Atividade semanal no AVA', previsao: 'Risco previsto pela IA',
+  escalonamento: 'Sem reação a contato anterior', resumo: 'Resumo de sinais', manual: 'Gerada manualmente'
+};
+export const CHANNEL = { email: 'E-mail', push: 'Notificação no app', whatsapp: 'WhatsApp institucional', 'contato humano': 'Contato humano' };
+export const HORARIO = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
+export const FOLLOW = { reagiu: 'Reagiu', escalado: 'Sem reação: escalado', sem_reacao: 'Sem reação' };
 export const DECISION = { aceitar: 'Aceita', ajustar: 'Ajustada', descartar: 'Descartada' };
-export const TYPE = { attendance: 'Frequência', grade: 'Resultado de RA', ava: 'Tempo sem acesso ao AVA', ava_semana: 'Atividade semanal no AVA', digest: 'Resumo de sinais', manual: 'Gerada manualmente' };
+export const TYPE = { attendance: 'Frequência', grade: 'Resultado de RA', ava: 'Tempo sem acesso ao AVA', ava_semana: 'Atividade semanal no AVA', digest: 'Resumo de sinais', manual: 'Gerada manualmente', prazo: 'Prazo', retomada: 'Retomada', previsao: 'Previsão (IA)', escalonamento: 'Escalonamento' };
 
 export function tag(kind, text) { return `<span class="tag ${esc(kind)}">${esc(text)}</span>`; }
 export function levelTag(level) { return tag(level, LEVEL[level] || level); }
 export function weeklyTag(state) { return tag(state, WEEKLY[state] || state); }
 export function statusTag(status) { return tag(status, STATUS[status] || status); }
+export function tierTag(tier) { return tag(`tier-${tier}`, TIER[tier] || tier); }
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export function pctText(v, d = 0) { return v == null ? '—' : `${(v * 100).toFixed(d).replace('.', ',')}%`; }
+
+/** Situação do acompanhamento de um contato. */
+export function followTag(f, today) {
+  if (!f) return '';
+  if (f.result === 'reagiu') return tag('completa', `Reagiu em ${dayMonth(f.reactedOn)}`);
+  if (f.result === 'escalado') return tag('critical', 'Sem reação: escalado');
+  if (f.result === 'sem_reacao') return tag('discarded', 'Sem reação');
+  return tag('plain', today && f.checkOn > today ? `Acompanhando até ${dayMonth(f.checkOn)}` : 'Aguardando verificação');
+}
 
 export function shortSubject(name = '') {
   return name
@@ -62,7 +83,13 @@ const ICONS = {
   reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
-  alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>'
+  alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+  send: '<path d="M21 3 3 10.5l7 2.5 2.5 7z"/><path d="m10 13 4-4"/>',
+  chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+  portal: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.1-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2.1 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9c.6.5 1.3.9 2.1 1.2L10 21h4l.5-2.6c.8-.3 1.5-.7 2.1-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>',
+  sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m6.5 6.5 2 2M15.5 15.5l2 2M6.5 17.5l2-2M15.5 8.5l2-2"/>',
+  chat: '<path d="M4 5h16v10H9l-5 4z"/>'
 };
 export function icon(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;

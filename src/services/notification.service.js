@@ -5,6 +5,9 @@ const num = (value) => Number(value).toFixed(1).replace('.', ',');
 const SHORT = [['Experiência Criativa: Navegando na Computação', 'Experiência Criativa'], ['Descoberta e Evolução da Computação', 'Descoberta da Computação'], ['Modelagem de Fenômenos Físicos', 'Modelagem Física'], ['Leitura e Escrita Acadêmica', 'Leitura e Escrita']];
 const short = (name) => SHORT.reduce((acc, [from, to]) => acc.replace(from, to), String(name || ''));
 
+/** "1 atividade", "2 atividades" (em vez de "atividade(s)"). */
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 function firstName(student) { return student.name.split(' ')[0]; }
 function highestLevel(items) {
   return items.reduce((best, item) => (LEVEL_WEIGHT[item.level] || 0) > (LEVEL_WEIGHT[best] || 0) ? item.level : best, 'reminder');
@@ -20,19 +23,19 @@ function buildAttendanceNotification(student, subjectAnalysis) {
     type: 'attendance', level: 'reminder', reference: 'band:reminder',
     subject: `Lembrete de frequência • ${subject.name}`,
     summary: `${short(subject.name)}: restam aproximadamente ${remainingText}.`,
-    body: `Olá, ${firstName(student)}! Só um lembrete: em ${subject.name}, sua frequência atual é ${attendance.currentAttendance}% e restam aproximadamente ${remainingText} antes do limite configurado. Não é um alerta crítico; é apenas para você conseguir se organizar com antecedência.`
+    body: `Olá, ${firstName(student)}! Só um lembrete: em ${subject.name}, sua frequência atual é ${num(attendance.currentAttendance)}% e restam aproximadamente ${remainingText} antes do limite configurado. Não é um alerta crítico; é apenas para você conseguir se organizar com antecedência.`
   };
   if (attendance.alertLevel === 'attention') return {
     type: 'attendance', level: 'attention', reference: 'band:attention',
     subject: `Atenção à frequência • ${subject.name}`,
     summary: `${short(subject.name)}: a margem caiu para ${remainingText}.`,
-    body: `Olá, ${firstName(student)}. Sua margem de frequência em ${subject.name} ficou pequena: restam aproximadamente ${remainingText}. Frequência atual: ${attendance.currentAttendance}%. Vale evitar novas ausências e acompanhar as próximas aulas com atenção.`
+    body: `Olá, ${firstName(student)}. Sua margem de frequência em ${subject.name} ficou pequena: restam aproximadamente ${remainingText}. Frequência atual: ${num(attendance.currentAttendance)}%. Vale evitar novas ausências e acompanhar as próximas aulas com atenção.`
   };
   return {
     type: 'attendance', level: 'critical', reference: 'band:critical',
     subject: `Alerta importante de frequência • ${subject.name}`,
-    summary: `${short(subject.name)}: frequência em nível crítico (${attendance.currentAttendance}%).`,
-    body: `Olá, ${firstName(student)}. Sua frequência em ${subject.name} chegou a um nível crítico. Frequência atual: ${attendance.currentAttendance}%. Margem estimada: ${remainingText}. Se houver alguma dificuldade, procure o professor ou o apoio acadêmico o quanto antes.`
+    summary: `${short(subject.name)}: frequência em nível crítico (${num(attendance.currentAttendance)}%).`,
+    body: `Olá, ${firstName(student)}. Sua frequência em ${subject.name} chegou a um nível crítico. Frequência atual: ${num(attendance.currentAttendance)}%. Margem estimada: ${remainingText}. Se houver alguma dificuldade, procure o professor ou o apoio acadêmico o quanto antes.`
   };
 }
 
@@ -41,13 +44,13 @@ function buildAvaNotification(student, subjectAnalysis) {
   if (!['attention', 'critical'].includes(ava.alertLevel)) return null;
   if (ava.alertLevel === 'attention') return {
     type: 'ava', level: 'attention', reference: 'band:8d', subject: 'Lembrete sobre seu acesso ao AVA',
-    summary: `${ava.inactiveDays} dias sem acessar o AVA; ${ava.pendingActivities} pendência(s) em ${short(subject.name)}.`,
-    body: `Olá, ${firstName(student)}! Faz ${ava.inactiveDays} dias que você não acessa o AVA. Em ${subject.name}, há ${ava.pendingActivities} atividade(s) pendente(s). Vale dar uma olhada para não acumular conteúdo.`
+    summary: `${ava.inactiveDays} dias sem acessar o AVA; ${plural(ava.pendingActivities, 'pendência', 'pendências')} em ${short(subject.name)}.`,
+    body: `Olá, ${firstName(student)}! Faz ${ava.inactiveDays} dias que você não acessa o AVA. Em ${subject.name}, há ${plural(ava.pendingActivities, 'atividade pendente', 'atividades pendentes')}. Vale dar uma olhada para não acumular conteúdo.`
   };
   return {
     type: 'ava', level: 'critical', reference: 'band:15d', subject: 'Atenção importante ao seu acesso no AVA',
     summary: `${ava.inactiveDays} dias sem AVA e atividades pendentes.`,
-    body: `Olá, ${firstName(student)}. Identificamos ${ava.inactiveDays} dias sem acesso ao AVA e ${ava.pendingActivities} atividade(s) pendente(s) em ${subject.name}. Recomendamos verificar o ambiente virtual e, se necessário, procurar apoio acadêmico.`
+    body: `Olá, ${firstName(student)}. Identificamos ${ava.inactiveDays} dias sem acesso ao AVA e ${plural(ava.pendingActivities, 'atividade pendente', 'atividades pendentes')} em ${subject.name}. Recomendamos verificar o ambiente virtual e, se necessário, procurar apoio acadêmico.`
   };
 }
 
@@ -85,8 +88,9 @@ function buildDigestNotification(student, candidates, date) {
 
   const level = highestLevel(candidates);
   const sorted = [...candidates].sort((a, b) => (LEVEL_WEIGHT[b.level] || 0) - (LEVEL_WEIGHT[a.level] || 0));
-  const summaries = sorted.slice(0, 4).map((item) => `• ${item.summary || item.subject}`);
-  const extra = sorted.length > 4 ? `\n• +${sorted.length - 4} outro(s) ponto(s) para conversarmos` : '';
+  // studentSummary: versão do motivo escrita para o aluno (ex.: a previsão da IA nunca mostra a probabilidade).
+  const summaries = sorted.slice(0, 4).map((item) => `• ${item.studentSummary || item.summary || item.subject}`);
+  const extra = sorted.length > 4 ? `\n• e ${sorted.length - 4 === 1 ? 'mais um ponto' : `mais ${sorted.length - 4} pontos`} para conversarmos` : '';
   const subjects = {
     reminder: 'Resumo preventivo do seu acompanhamento acadêmico',
     attention: 'Atenção ao seu acompanhamento acadêmico',
@@ -124,7 +128,7 @@ function buildWeeklyAvaNotification(student, weekly) {
   const pendings = flagged.filter((item) => item.resultado.motivos.includes('atividade pendente'));
   const parts = [];
   if (drops.length) parts.push(`queda de atividade em ${drops.map((item) => `${short(item.subjectName)} (${item.anterior.eventos} → ${item.atual.eventos} eventos)`).join(', ')}`);
-  if (pendings.length) parts.push(`${pendings.reduce((sum, item) => sum + item.pendencias.count, 0)} atividade(s) com prazo vencido em ${pendings.map((item) => short(item.subjectName)).join(', ')}`);
+  if (pendings.length) parts.push(`${plural(pendings.reduce((sum, item) => sum + item.pendencias.count, 0), 'atividade com prazo vencido', 'atividades com prazo vencido')} em ${pendings.map((item) => short(item.subjectName)).join(', ')}`);
   const pendingItems = flagged.flatMap((item) => (item.pendencias?.items || []).map((p) => `${p.title} (prazo ${formatBr(p.dueDate)})`)).slice(0, 3);
   return {
     type: 'ava_semana',

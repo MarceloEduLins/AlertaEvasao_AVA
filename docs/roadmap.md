@@ -1,27 +1,28 @@
 # Roadmap
 
-## v6 — implementado
+## v7 — implementado
 
-- eventos do AVA com ID e pseudônimo; agregação semanal com deduplicação;
-- completude da coleta, turma sem logs e histórico desconhecido tratados como dados incompletos;
-- pendências por prazo (72 atividades previstas);
-- sugestão revisável com período, motivos e qualidade da coleta;
-- revisão humana aceitar/ajustar/descartar com registro, sem envio de mensagens;
-- importação CSV com validação e rastreabilidade até o evento de origem;
-- nova interface (Início, Revisão, Turma, Aluno, Coleta do AVA, Semestre, Perfis, Sobre);
-- matriz de cenários T01–T21 automatizada.
+- níveis de autonomia: informativo e incentivo automáticos (envio simulado); atenção com revisão; crítico e coordenação sempre humanos;
+- lembretes de prazo antecipados para quem não entregou nem abriu o material;
+- acompanhamento de todo contato e escada de escalonamento (lembrete → tutoria → contato humano → coordenação);
+- fila enxuta: substituição de pendências antigas, prioridade, decisão em lote, agrupamento por aluno, resumo semanal da tutoria;
+- IA: previsão de queda em 2 semanas e chance de aceite (regressão logística com validação), estratégias por perfil do K-Means, redator local e LLM opcional sem dados pessoais;
+- portal do aluno com plano de 7 dias, assistente, grupos de estudo, monitorias e preferências (consentimento, canal, horário, fim de semana);
+- tela Impacto: reação, descarte por regra, equidade e séries semanais;
+- gráficos novos nos perfis: PCA com centros, radar por grupo, mapa de calor dos centros, distribuição por variável, cotovelo, silhouette por k e por aluno, cargas do PCA.
 
-## v5 — base mantida
+## v6 — base mantida
 
-Simulação temporal do semestre, 30 alunos, 6 disciplinas, RAs com componentes, frequência acumulada, score de atenção, K-Means + PCA.
+Eventos do AVA com deduplicação, completude da coleta, pendências por prazo, sugestão revisável, revisão humana, importação CSV, matriz T01–T21.
 
 ## Próximos passos
 
 | Item | Responsável | Impacto | Próximo passo |
 |---|---|---|---|
-| Sessões de validação com tutores (Aula 10) | Equipe | Saber se o revisor distingue baixa atividade de dado ausente | Aplicar o protocolo de `docs/relatorio.md` |
-| Calibrar corte de 50% e base mínima | Equipe + docente | Menos falsos sinais | Comparar sugestões aceitas e descartadas |
-| Registrar se o contato ajudou | Marcelo | Medir utilidade, não só o alerta | Campo de acompanhamento após a decisão |
+| Sessões de validação com tutores (Aula 10) | Equipe | Saber se a fila e os níveis fazem sentido para quem revisa | Aplicar o protocolo de `docs/relatorio.md` |
+| Canal real de envio | Equipe + instituição | Contato de verdade | SMTP institucional / push no app, com opt-in |
+| Medir eficácia do contato | Equipe | Saber se o apoio ajuda, não só se há reação | Comparar com grupo sem lembrete em piloto |
+| Treinar previsão com semestres reais | Instituição | Modelo estável desde o início do semestre | Exportação histórica pseudonimizada |
+| Calibrar cortes (50%, base 5, risco 0,5) | Equipe + docente | Menos falsos sinais | Usar as recomendações do modelo de aceite |
 | Banco de dados com transação | Equipe | Concorrência entre processos | PostgreSQL |
-| Integração autorizada com o AVA | Instituição | Dados reais | Confirmar campos e significado dos eventos; LGPD |
-| Autenticação e perfis | Equipe | Saber quem decide | Login institucional |
+| Autenticação e perfis (tutor, coordenação, aluno) | Equipe | Saber quem decide; portal com login | Login institucional |

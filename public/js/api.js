@@ -13,6 +13,7 @@ async function request(url, options = {}) {
 }
 
 const post = (url, payload) => request(url, { method: 'POST', headers: jsonHeaders, body: JSON.stringify(payload ?? {}) });
+const patch = (url, payload) => request(url, { method: 'PATCH', headers: jsonHeaders, body: JSON.stringify(payload ?? {}) });
 
 export const api = {
   health: () => request('/api/health'),
@@ -38,6 +39,23 @@ export const api = {
   notifications: (params = {}) => request(`/api/notifications?${new URLSearchParams(params)}`),
   createSuggestion: (payload) => post('/api/notifications', payload),
   review: (id, payload) => post(`/api/notifications/${id}/review`, payload),
+
+  reviewBatch: (payload) => post('/api/notifications/review-batch', payload),
+  draft: (id) => post(`/api/notifications/${id}/draft`),
+
+  policy: () => request('/api/policy'),
+  settings: () => request('/api/settings'),
+  saveSettings: (payload) => patch('/api/settings', payload),
+  outbox: (audience) => request(`/api/outbox${audience ? `?audience=${audience}` : ''}`),
+  tutorDigest: () => request('/api/tutor-digest'),
+  portal: (studentId) => request(`/api/students/${studentId}/portal`),
+  assistant: (studentId, message) => post(`/api/students/${studentId}/assistant`, { message }),
+  savePreferences: (studentId, payload) => patch(`/api/students/${studentId}/preferences`, payload),
+  studyGroups: (classId) => request(`/api/classes/${classId}/study-groups`),
+  risk: () => request('/api/ai/risk'),
+  acceptance: () => request('/api/ai/acceptance'),
+  impact: () => request('/api/impact'),
+  simulateReviews: () => post('/api/demo/simulate-reviews'),
 
   sourceEvents: (studentId, subjectId, week) => request(`/api/ava/events?${new URLSearchParams({ studentId, subjectId, week })}`),
   importEvents: (csv, dryRun) => post(`/api/ava/events/import${dryRun ? '?dryRun=1' : ''}`, { csv }),

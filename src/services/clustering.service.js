@@ -43,7 +43,8 @@ function executePython({ input = null, args = [] } = {}) {
       const child = execFile(
         candidate.command,
         [...candidate.prefix, script, ...args],
-        { maxBuffer: 2 * 1024 * 1024, timeout: 20000 },
+        // UTF-8 explícito: no Windows o Python usaria cp1252 no pipe e corromperia nomes com acento.
+        { maxBuffer: 2 * 1024 * 1024, timeout: 20000, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' } },
         (error, stdout, stderr) => {
           if (error) {
             failures.push(`${candidate.command}: ${(stderr || error.message).trim().slice(0, 220)}`);
@@ -70,13 +71,21 @@ function executePython({ input = null, args = [] } = {}) {
   });
 }
 
+// A verificação do Python leva cerca de 1 s; o resultado fica em cache (sucesso por 10 min,
+// falha por 15 s, para refletir rápido uma instalação feita com o servidor ligado).
+let pythonCheck = { at: 0, result: null };
 async function checkPython() {
+  const age = Date.now() - pythonCheck.at;
+  if (pythonCheck.result && age < (pythonCheck.result.ok ? 600000 : 15000)) return pythonCheck.result;
+  let result;
   try {
-    const result = await executePython({ args: ['--health'] });
-    return { ok: true, command: result.command, ...result.data };
+    const out = await executePython({ args: ['--health'] });
+    result = { ok: true, command: out.command, ...out.data };
   } catch (error) {
-    return { ok: false, message: error.message };
+    result = { ok: false, message: error.message };
   }
+  pythonCheck = { at: Date.now(), result };
+  return result;
 }
 
 async function clusterClass(classId) {

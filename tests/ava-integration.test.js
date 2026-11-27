@@ -74,12 +74,18 @@ test('T17 aluna-foco: queda de atividade detectada com período e coleta complet
   assert.ok(alg.resultado.motivos.includes('queda de atividade'));
 });
 
-test('T18 a simulação gera sugestões para revisão e nunca envia mensagens', () => {
+test('T18 só informativo/incentivo sai sozinho (envio simulado); atenção e crítico aguardam revisão', () => {
   repository.resetData();
   advanceTo('2026-06-01');
   const items = repository.listNotifications();
   assert.ok(items.length > 0);
-  assert.ok(items.every((n) => n.status === 'pending_review' && !n.sentAt));
+  assert.ok(items.every((n) => !n.sentAt), 'nenhum envio real');
+  const auto = items.filter((n) => n.status === 'auto_sent');
+  assert.ok(auto.length > 0, 'lembretes informativos saem automaticamente');
+  assert.ok(auto.every((n) => ['informativo', 'incentivo'].includes(n.tier) && n.delivery?.simulated && n.followUp), 'automático = baixo risco, simulado e acompanhado');
+  const review = items.filter((n) => n.status !== 'auto_sent');
+  assert.ok(review.every((n) => ['pending_review', 'superseded'].includes(n.status)), 'o restante aguarda decisão humana');
+  assert.ok(!items.some((n) => n.status === 'auto_sent' && ['critico', 'coordenacao'].includes(n.tier)), 'crítico nunca é automático');
   const ana = items.filter((n) => n.studentId === 's1');
   assert.ok(ana.some((n) => n.evidence?.periodo && n.evidence?.coleta), 'sugestão carrega período e qualidade da coleta');
 });

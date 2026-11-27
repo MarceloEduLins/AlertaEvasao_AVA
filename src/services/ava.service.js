@@ -306,5 +306,8 @@ module.exports = {
   getClassOverview,
   listSourceEvents,
   importEvents,
-  analysisWindow
+  analysisWindow,
+  aggregateAll,
+  weekIndicators,
+  weekCollection
 };

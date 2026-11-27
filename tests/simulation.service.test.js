@@ -55,7 +55,9 @@ test('completa o semestre e libera todas as RAs para todos os 30 alunos', () => 
     const data = repository.readData();
     assert.equal(data.students.length, 30);
     assert.ok(data.notifications.length > 0, 'O semestre deve gerar sugestões proativas.');
-    assert.ok(data.notifications.every((n) => n.status === 'pending_review' && !n.sentAt), 'Nenhuma sugestão pode ser enviada sem revisão humana.');
+    assert.ok(data.notifications.every((n) => !n.sentAt), 'Nenhum envio real acontece.');
+    assert.ok(data.notifications.filter((n) => n.status === 'auto_sent').every((n) => ['informativo', 'incentivo'].includes(n.tier)), 'Só mensagens informativas ou de incentivo saem sem revisão.');
+    assert.ok(data.notifications.filter((n) => ['atencao', 'critico', 'coordenacao'].includes(n.tier)).every((n) => n.status !== 'auto_sent'), 'Atenção e crítico exigem revisão humana.');
 
     for (const enrollment of data.enrollments) {
       const subject = data.subjects.find((item) => item.id === enrollment.subjectId);

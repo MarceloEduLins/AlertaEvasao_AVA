@@ -15,7 +15,20 @@ export const state = {
   classFilter: 'all',
   classSearch: '',
   reviewer: storedReviewer(),
-  editing: new Set()
+  editing: new Set(),
+  // v7
+  reviewOrder: 'priority',
+  reviewGroup: 'list',
+  selected: new Set(),
+  aiTab: 'kmeans',
+  outboxAudience: 'aluno',
+  outboxKind: '',
+  digestPreview: null,
+  portalStudentId: null,
+  chats: {},
+  risk: null,
+  impact: null,
+  policy: null
 };
 
 export function rememberReviewer(name) {

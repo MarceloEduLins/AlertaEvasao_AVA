@@ -22,12 +22,49 @@ function atomicWrite(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tempFile = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tempFile, content, 'utf8');
-  fs.renameSync(tempFile, file);
+  // No Windows, antivírus/OneDrive podem segurar o arquivo por instantes (EPERM/EBUSY): tenta de novo.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      fs.renameSync(tempFile, file);
+      return;
+    } catch (error) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(error.code) || attempt >= 8) {
+        if (['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) {
+          fs.copyFileSync(tempFile, file);
+          fs.rmSync(tempFile, { force: true });
+          return;
+        }
+        throw error;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+    }
+  }
+}
+
+let checkedVersion = null;
+
+function seedVersion() {
+  try { return JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')).meta?.version || null; } catch { return null; }
 }
 
 function ensureRuntimeFiles() {
   if (!fs.existsSync(dataFile())) atomicWrite(dataFile(), fs.readFileSync(SEED_FILE, 'utf8'));
   if (!fs.existsSync(eventsFile())) atomicWrite(eventsFile(), fs.readFileSync(EVENTS_SEED_FILE, 'utf8'));
+  // Base de execução criada por uma versão anterior (sem os campos novos): recria a partir do seed.
+  if (checkedVersion !== dataFile()) {
+    checkedVersion = dataFile();
+    try {
+      const runtime = JSON.parse(fs.readFileSync(dataFile(), 'utf8'));
+      const expected = seedVersion();
+      if (expected && runtime.meta?.version !== expected) {
+        atomicWrite(dataFile(), fs.readFileSync(SEED_FILE, 'utf8'));
+        atomicWrite(eventsFile(), fs.readFileSync(EVENTS_SEED_FILE, 'utf8'));
+        console.log(`Base de execução da versão ${runtime.meta?.version || '?'} recriada para a versão ${expected}.`);
+      }
+    } catch {
+      atomicWrite(dataFile(), fs.readFileSync(SEED_FILE, 'utf8'));
+    }
+  }
 }
 
 function deepFreeze(value) {
@@ -164,18 +201,70 @@ function getNotification(id) {
   return listNotifications().find((item) => item.id === id) || null;
 }
 
-/** Registra a decisão humana. Uma sugestão já decidida não é sobrescrita. */
-function saveReview(id, review, finalBody) {
+const STATUS_BY_DECISION = { aceitar: 'approved', ajustar: 'adjusted', descartar: 'discarded' };
+
+function applyReview(data, notification, review, finalBody, onReviewed) {
+  notification.review = review;
+  notification.status = STATUS_BY_DECISION[review.decision];
+  notification.finalBody = finalBody;
+  if (onReviewed) onReviewed(data, notification);
+}
+
+/**
+ * Registra a decisão humana. Uma sugestão já decidida (ou substituída/enviada) não é sobrescrita.
+ * `onReviewed(data, notification)` permite ao serviço agendar o envio e abrir o acompanhamento.
+ */
+function saveReview(id, review, finalBody, onReviewed) {
   const data = readDataForUpdate();
   const notification = data.notifications.find((item) => item.id === id);
   if (!notification) return { error: 'not_found' };
   if (notification.review) return { error: 'already_reviewed', notification };
-  const statusByDecision = { aceitar: 'approved', ajustar: 'adjusted', descartar: 'discarded' };
-  notification.review = review;
-  notification.status = statusByDecision[review.decision];
-  notification.finalBody = finalBody;
+  if (notification.status !== 'pending_review') return { error: 'not_pending', notification };
+  applyReview(data, notification, review, finalBody, onReviewed);
   writeData(data);
   return { notification };
+}
+
+/** Decisão em lote: mesma decisão para várias sugestões pendentes, numa única gravação. */
+function saveReviews(ids, review, onReviewed) {
+  const data = readDataForUpdate();
+  const done = [];
+  const skipped = [];
+  for (const id of ids) {
+    const notification = data.notifications.find((item) => item.id === id);
+    if (!notification) { skipped.push({ id, reason: 'não encontrada' }); continue; }
+    if (notification.status !== 'pending_review' || notification.review) { skipped.push({ id, reason: 'já decidida ou substituída' }); continue; }
+    applyReview(data, notification, review, review.decision === 'descartar' ? null : notification.body, onReviewed);
+    done.push(notification);
+  }
+  if (done.length) writeData(data);
+  return { done, skipped };
+}
+
+function getSettings() { return readData().settings || {}; }
+
+function updateSettings(patch) {
+  const data = readDataForUpdate();
+  data.settings = { ...(data.settings || {}), ...patch, autonomy: { ...(data.settings?.autonomy || {}), ...(patch.autonomy || {}) } };
+  writeData(data);
+  return data.settings;
+}
+
+function updateStudentPreferences(studentId, patch) {
+  const data = readDataForUpdate();
+  const student = data.students.find((item) => item.id === studentId);
+  if (!student) return null;
+  student.preferences = { ...(student.preferences || {}), ...patch };
+  writeData(data);
+  return student;
+}
+
+function listOutbox() { return readData().outbox || []; }
+
+function saveClusterCache(cache) {
+  const data = readDataForUpdate();
+  data.ai = { ...(data.ai || {}), clusterCache: cache };
+  writeData(data);
 }
 
 module.exports = {
@@ -199,6 +288,12 @@ module.exports = {
   listNotifications,
   getNotification,
   saveReview,
+  saveReviews,
+  getSettings,
+  updateSettings,
+  updateStudentPreferences,
+  listOutbox,
+  saveClusterCache,
   resetData,
   dataDir
 };
