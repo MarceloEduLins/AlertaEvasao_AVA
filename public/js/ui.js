@@ -57,7 +57,7 @@ export function followTag(f, today) {
   if (f.result === 'reagiu') return tag('completa', `Reagiu em ${dayMonth(f.reactedOn)}`);
   if (f.result === 'escalado') return tag('critical', 'Sem reação: escalado');
   if (f.result === 'sem_reacao') return tag('discarded', 'Sem reação');
-  return tag('plain', today && f.checkOn > today ? `Acompanhando até ${dayMonth(f.checkOn)}` : 'Aguardando verificação');
+  return tag('plain', !today || f.checkOn > today ? `Acompanhando até ${dayMonth(f.checkOn)}` : 'Aguardando verificação');
 }
 
 export function shortSubject(name = '') {
@@ -122,7 +122,7 @@ export function weekStrip(history, { periodo, studentId } = {}) {
       if (value.desconhecido) {
         return `<div class="wcell unknown ${marks}" title="${esc(`${shortSubject(subject.subjectName)}, semana de ${dayMonth(value.semana)}: dado ausente (${value.motivo})`)}"><b>?</b></div>`;
       }
-      const label = `${shortSubject(subject.subjectName)}, semana de ${dayMonth(value.semana)}${value.parcial ? ' (em andamento)' : ''}: ${value.eventos} evento(s) em ${value.diasAtivos} dia(s) ativo(s), ${value.entregas} entrega(s). Abrir eventos de origem.`;
+      const label = `${shortSubject(subject.subjectName)}, semana de ${dayMonth(value.semana)}${value.parcial ? ' (em andamento)' : ''}: ${plural(value.eventos, 'evento', 'eventos')} em ${plural(value.diasAtivos, 'dia ativo', 'dias ativos')}, ${plural(value.entregas, 'entrega', 'entregas')}. Abrir eventos de origem.`;
       const height = value.eventos ? Math.max(6, Math.round((value.eventos / max) * 66)) : 0;
       return `<button type="button" class="wcell ${value.eventos ? '' : 'zero'} ${marks}" style="--sub:${esc(subject.color)}" data-action="open-events" data-student="${esc(studentId)}" data-subject="${esc(subject.subjectId)}" data-week="${esc(value.semana)}" aria-label="${esc(label)}" title="${esc(label)}"><b>${value.eventos}</b>${height ? `<i style="height:${height}%"></i>` : ''}</button>`;
     }).join('');

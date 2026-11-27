@@ -563,3 +563,6 @@ button.wcell:hover { border-color: var(--ink-2); }
 .table-wrap + .hbars { margin-top: 12px; }
 .students-table td:nth-child(4) { white-space: nowrap; }
 .review-who .main-reason { margin-top: 4px; font-weight: 600; color: var(--ink); font-size: 13.5px; }
+
+.decision-hint { margin: 0; padding: 10px 20px 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.scope-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); line-height: 1.5; }

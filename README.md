@@ -1,6 +1,8 @@
 # Alerta Evasão v7 — acompanhamento proativo do AVA com IA e revisão humana em níveis
 
-Projeto Transformador I (PUCPR, 2026/2) · Equipe 08 · Miguel Rezende e Marcelo Lins
+Projeto Transformador I (PUCPR, 2026/2) · Equipe 08 · Marcelo Eduardo Lins e Miguel Wihby
+
+Versão final: **tag `v7-final`**. Entrega: [relatório](docs/relatorio.md), [roteiro da apresentação de 20 min](docs/roteiro_demo.md), [execução registrada](docs/execucao_registrada.md) (plano B, com [capturas](docs/execucao_registrada/)), [matriz de evidências](docs/evidencias.csv), [contribuições](docs/contribuicoes.md), [fichas e pendências](docs/fichas/).
 
 ## 1. Objetivo, público e escopo desta versão
 
@@ -69,7 +71,14 @@ A base de execução (`src/data/academic.json` e `ava-events.json`) não é vers
 
 ## 5. Tarefa de exemplo e resultado esperado
 
-Com a base restaurada, clique em **Avançar 1 semana** 12 vezes até **18/05/2026**.
+Prepare o cenário da demonstração (**18/05/2026**) de um destes jeitos; os três dão o mesmo resultado (T38):
+
+```bash
+npm run demo          # restaura a base e avança semana a semana até 18/05 (aceita outra data: npm run demo -- 2026-04-13)
+```
+
+- ou, com o servidor rodando: **Semestre → Preparar cenário da demonstração (18/05)**;
+- ou: base restaurada e 12 cliques em **Avançar 1 semana**.
 
 1. **Início**: cerca de 140 lembretes automáticos já saíram; a fila tem perto de 28 sugestões (mais de 200 antigas foram consolidadas). O **resumo semanal da tutoria** lista quem precisa de atenção.
 2. **Envios**: lembretes de prazo e de frequência com canal, data, horário e situação do acompanhamento ("Reagiu em…", "Sem reação: escalado").
@@ -82,13 +91,18 @@ Com a base restaurada, clique em **Avançar 1 semana** 12 vezes até **18/05/202
 ## 6. Verificações
 
 ```bash
-npm test             # 49 testes: regras, cenários T01–T37, IA, proatividade e simulação
+npm test             # 51 testes: regras, cenários T01–T39, IA, proatividade e simulação
 npm run check:data   # consistência da base (30 alunos, 6 disciplinas, 180 matrículas, 72 atividades)
-npm run check:ai     # Node → Python → scikit-learn → K-Means + PCA
+npm run check:ai     # Node → Python → scikit-learn → K-Means + PCA (inclusive no 1º dia do semestre)
 npm run check:all    # tudo acima
+npm run evidencias   # regenera docs/execucao_registrada.md (versão, data, casos e números) e roda os testes
 ```
 
-Os testes e o `check:ai` usam uma **pasta temporária** (`ALERTA_DATA_DIR`) e não alteram a demonstração em andamento.
+Os testes, o `check:ai` e o `evidencias` usam uma **pasta temporária** (`ALERTA_DATA_DIR`) e não alteram a demonstração em andamento.
+
+## 7. Declaração de uso de IA
+
+Durante a preparação deste projeto (código, interface, testes e documentação), os autores usaram **Claude (Anthropic), modelo Claude Opus 5.5**, para implementar as melhorias pedidas nas Aulas 07–12, redesenhar a interface, escrever e revisar testes automatizados e redigir a documentação. Após usar essa ferramenta, os autores revisaram e editaram o conteúdo conforme necessário e assumem total responsabilidade pelo conteúdo.
 
 ## Problemas comuns
 
@@ -101,7 +115,7 @@ Os testes e o `check:ai` usam uma **pasta temporária** (`ALERTA_DATA_DIR`) e n�
 | Aba K-Means indisponível | Python sem scikit-learn | `python -m pip install -r requirements.txt`; ou defina `PYTHON_BIN` |
 | "Reescrever com IA" usa o redator local | sem chave de LLM | defina `ANTHROPIC_API_KEY` no `.env` e reinicie |
 | Porta 3000 ocupada | outro processo | `PORT=3001 npm start` (PowerShell: `$env:PORT=3001; npm start`) |
-| Resultados diferentes do roteiro | base já avançada | `npm run reset-data` |
+| Resultados diferentes do roteiro | base já avançada ou em outra data | `npm run demo` (ou o botão "Preparar cenário da demonstração") |
 
 ## Estrutura
 
@@ -149,4 +163,6 @@ GET  /api/classes/:id/clusters                    K-Means + PCA + métricas
 GET  /api/impact                                  efetividade, descarte e equidade
 ```
 
-A lista completa, com exemplos, está em `api.http`. Documentação em [`docs/`](docs/): [arquitetura](docs/arquitetura.md), [contrato de dados](docs/contrato_dados.md), [decisões](docs/decisoes.md), [regras de negócio](docs/regras-negocio.md), [evidências](docs/evidencias.csv), [relatório](docs/relatorio.md), [roteiro da demonstração](docs/roteiro_demo.md), [contribuições](docs/contribuicoes.md), [roadmap](docs/roadmap.md).
+A lista completa, com exemplos, está em `api.http`. Documentação em [`docs/`](docs/): [arquitetura](docs/arquitetura.md), [contrato de dados](docs/contrato_dados.md), [decisões](docs/decisoes.md), [regras de negócio](docs/regras-negocio.md), [evidências](docs/evidencias.csv), [relatório](docs/relatorio.md), [roteiro da apresentação](docs/roteiro_demo.md), [execução registrada](docs/execucao_registrada.md), [contribuições](docs/contribuicoes.md), [roadmap](docs/roadmap.md).
+
+Slides da apresentação final: [`docs/apresentacao/Apresentacao_Final_Alerta_Evasao.pdf`](docs/apresentacao/Apresentacao_Final_Alerta_Evasao.pdf). A apresentação da AP1 continua em [`docs/apresentacao/AP1_Alerta_Evasao.pdf`](docs/apresentacao/AP1_Alerta_Evasao.pdf).

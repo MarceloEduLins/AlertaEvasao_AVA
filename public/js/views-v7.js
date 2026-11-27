@@ -91,7 +91,7 @@ function kmeansTab({ result, status, policy }) {
     <section class="panel">
       ${panelTitle('Do perfil à ação', 'Cada grupo recebe uma estratégia: como abordar, quando lembrar e que apoio oferecer. As mensagens usam a estratégia do grupo do aluno.')}
       <div class="cluster-cards">${result.clusters.map((c) => { const st = strategies[baseName(c.name)] || {}; return `<article class="cluster" style="--c:${charts.clusterColor(c.id)}">
-        <h3>${esc(c.name)}<span class="muted small">${c.size} aluno(s)</span></h3>
+        <h3>${esc(c.name)}<span class="muted small">${plural(c.size, 'aluno', 'alunos')}</span></h3>
         <p>${esc((c.signals || []).join('; ').replace(/(\d)\.(\d)/g, '$1,$2'))}</p>
         <ul class="state-list compact"><li><b>Abordagem</b><span>${esc(st.abordagem || '—')}</span></li><li><b>Lembretes</b><span>${esc(st.lembrete || '—')}</span></li><li><b>Ação</b><span>${esc(st.acao || '—')}</span></li></ul>
         <div class="chips" style="margin-top:10px">${c.members.map((m) => `<button data-action="open-student" data-id="${esc(m.studentId)}">${esc(m.name)}</button>`).join('')}</div>
@@ -223,8 +223,8 @@ export function impactView({ impact }) {
     <div class="grid-2">
       <section class="panel">
         ${panelTitle('Reação por categoria', 'Proporção de contatos com atividade no AVA dentro do prazo de acompanhamento.')}
-        ${e.byKind.length ? charts.hbars(e.byKind.map((k) => ({ label: k.label, value: k.rate, note: `${k.closed} contato(s)${k.medianDays != null ? ` · ${charts.fmt(k.medianDays, 1)} d` : ''}` })), { max: 1, format: (v) => pctText(v), labelWidth: 200 }) : empty('Sem acompanhamentos encerrados', 'Eles encerram 7 dias após cada contato.')}
-        ${e.byMode.length ? `<h4 style="margin-top:16px">Automático × aprovado pela tutoria</h4>${charts.hbars(e.byMode.map((k) => ({ label: k.label, value: k.rate, note: `${k.closed} contato(s)` })), { max: 1, format: (v) => pctText(v), labelWidth: 200 })}` : ''}
+        ${e.byKind.length ? charts.hbars(e.byKind.map((k) => ({ label: k.label, value: k.rate, note: `${plural(k.closed, 'contato', 'contatos')}${k.medianDays != null ? ` · ${charts.fmt(k.medianDays, 1)} d` : ''}` })), { max: 1, format: (v) => pctText(v), labelWidth: 200 }) : empty('Sem acompanhamentos encerrados', 'Eles encerram 7 dias após cada contato.')}
+        ${e.byMode.length ? `<h4 style="margin-top:16px">Automático × aprovado pela tutoria</h4>${charts.hbars(e.byMode.map((k) => ({ label: k.label, value: k.rate, note: plural(k.closed, 'contato', 'contatos') })), { max: 1, format: (v) => pctText(v), labelWidth: 200 })}` : ''}
       </section>
       <section class="panel">
         ${panelTitle('Descarte por categoria', 'Regra com muito descarte é provável falso positivo e deve ser recalibrada.')}

@@ -19,7 +19,7 @@ Eventos do AVA com deduplicação, completude da coleta, pendências por prazo, 
 
 | Item | Responsável | Impacto | Próximo passo |
 |---|---|---|---|
-| Sessões de validação com tutores (Aula 10) | Equipe | Saber se a fila e os níveis fazem sentido para quem revisa | Aplicar o protocolo de `docs/relatorio.md` |
+| Sessões de validação com tutores (Aula 10) | Equipe | Saber se a fila e os níveis fazem sentido para quem revisa | Aplicar `docs/fichas/sessao_usabilidade.md` |
 | Canal real de envio | Equipe + instituição | Contato de verdade | SMTP institucional / push no app, com opt-in |
 | Medir eficácia do contato | Equipe | Saber se o apoio ajuda, não só se há reação | Comparar com grupo sem lembrete em piloto |
 | Treinar previsão com semestres reais | Instituição | Modelo estável desde o início do semestre | Exportação histórica pseudonimizada |

@@ -450,4 +450,20 @@ function reset() {
   return getStatus();
 }
 
-module.exports={getStatus,advance,advanceToNextEvent,reset,getUpcomingEvents};
+// Cenário da demonstração: base restaurada e calendário avançado SEMANA A SEMANA (como na apresentação),
+// para os números baterem com o README e o relatório. Determinístico: mesma data, mesmo resultado.
+const DEMO_DATE='2026-05-18';
+function prepareDemo(targetDate=DEMO_DATE) {
+  repository.resetData();
+  let data=repository.readData();
+  if (compareDate(targetDate,data.simulation.startDate)<=0) return getStatus();
+  const target=compareDate(targetDate,data.simulation.endDate)>0 ? data.simulation.endDate : targetDate;
+  while (compareDate(data.simulation.currentDate,target)<0) {
+    const remaining=Math.round((parseDate(target)-parseDate(data.simulation.currentDate))/DAY);
+    advance(Math.min(7,remaining));
+    data=repository.readData();
+  }
+  return getStatus();
+}
+
+module.exports={getStatus,advance,advanceToNextEvent,reset,prepareDemo,DEMO_DATE,getUpcomingEvents};

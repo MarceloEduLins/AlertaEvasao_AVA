@@ -10,6 +10,7 @@ router.get('/simulation', controller.getSimulation);
 router.post('/simulation/advance', controller.advanceSimulation);
 router.post('/simulation/next-event', controller.nextSimulationEvent);
 router.post('/simulation/reset', controller.resetSimulation);
+router.post('/simulation/prepare-demo', controller.prepareDemo);
 
 router.get('/classes', controller.listClasses);
 router.get('/classes/:classId/dashboard', controller.getDashboard);

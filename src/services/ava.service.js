@@ -253,6 +253,15 @@ function listSourceEvents({ studentId, subjectId, week }) {
 }
 
 /** Importação de eventos (CSV ou JSON). dryRun valida sem gravar. */
+const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function importMessage(dryRun, accepted, duplicates, rejected) {
+  const dup = `${pl(duplicates, 'duplicado ignorado', 'duplicados ignorados')}`;
+  const rej = `${pl(rejected, 'rejeitado', 'rejeitados')}`;
+  return dryRun
+    ? `${pl(accepted, 'evento seria importado', 'eventos seriam importados')}, ${dup}, ${rej}.`
+    : `${pl(accepted, 'evento importado', 'eventos importados')}; ${dup}; ${rej}.`;
+}
+
 function importEvents(input, { dryRun = false } = {}) {
   let rows;
   if (typeof input === 'string') {
@@ -294,9 +303,7 @@ function importEvents(input, { dryRun = false } = {}) {
     aceitos: accepted.length,
     duplicados: duplicates,
     rejeitados: rejected,
-    mensagem: dryRun
-      ? `${accepted.length} evento(s) seriam importados, ${duplicates.length} duplicado(s) ignorado(s), ${rejected.length} rejeitado(s).`
-      : `${accepted.length} evento(s) importado(s); ${duplicates.length} duplicado(s) ignorado(s); ${rejected.length} rejeitado(s).`
+    mensagem: importMessage(dryRun, accepted.length, duplicates.length, rejected.length)
   };
 }
 

@@ -40,6 +40,7 @@ export const api = {
   createSuggestion: (payload) => post('/api/notifications', payload),
   review: (id, payload) => post(`/api/notifications/${id}/review`, payload),
 
+  prepareDemo: (date) => post('/api/simulation/prepare-demo', date ? { date } : {}),
   reviewBatch: (payload) => post('/api/notifications/review-batch', payload),
   draft: (id) => post(`/api/notifications/${id}/draft`),
 

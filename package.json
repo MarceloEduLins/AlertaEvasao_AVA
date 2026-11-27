@@ -9,8 +9,10 @@
     "dev": "nodemon server.js",
     "test": "node --test --test-concurrency=1",
     "reset-data": "node scripts/reset-data.js",
+    "demo": "node scripts/preparar-demo.js",
     "check:data": "node scripts/check-data.js",
     "check:ai": "node scripts/check-ai.js",
+    "evidencias": "node scripts/registrar-execucao.js",
     "check:all": "npm run check:data && npm test && npm run check:ai"
   },
   "engines": {

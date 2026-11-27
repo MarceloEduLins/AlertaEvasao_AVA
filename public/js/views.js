@@ -82,7 +82,7 @@ export function overview({ sim, dashboard, ava, pending, risk, digest, impact })
             <div><strong>${esc(studentName(n.studentId))}</strong><p>${esc(shortSubject(n.mainReason || n.subject))}</p></div>
             <div class="chips">${tierTag(n.tier)}${n.acceptance != null ? `<span class="chip" title="Chance de a tutoria aceitar, estimada pela IA">aceite ${pctText(n.acceptance)}</span>` : ''}<button class="btn btn-sm" data-action="review-one" data-id="${esc(n.id)}">Revisar</button></div>
           </div>`).join('')}</div>`
-          : empty('Nenhuma sugestão aguardando você', sim.simulation.currentDate === sim.simulation.startDate ? 'O semestre acabou de começar. Avance o calendário para o sistema acumular atividade no AVA.' : 'Os lembretes automáticos seguem saindo; nada precisa da sua decisão agora.', sim.simulation.currentDate === sim.simulation.startDate ? '<br><button class="btn btn-primary" data-action="advance" data-days="21">Avançar 3 semanas</button>' : '')}
+          : empty('Nenhuma sugestão aguardando você', sim.simulation.currentDate === sim.simulation.startDate ? 'O semestre acabou de começar. Avance o calendário para o sistema acumular atividade no AVA, ou abra direto o cenário da demonstração.' : 'Os lembretes automáticos seguem saindo; nada precisa da sua decisão agora.', sim.simulation.currentDate === sim.simulation.startDate ? '<br><button class="btn btn-primary" data-action="prepare-demo">Abrir cenário da demonstração (18/05)</button> <button class="btn" data-action="advance" data-days="21">Avançar 3 semanas</button>' : '')}
       </section>
       <section class="panel">
         ${panelTitle('Resumo semanal da tutoria', digest ? `Enviado em ${dayMonth(digest.date)} para ${digest.to} (simulado)` : 'Gerado toda segunda-feira.', '<button class="btn btn-sm btn-quiet" data-view="outbox">Ver envios</button>')}
@@ -161,7 +161,7 @@ export function review({ items, filter, order, group, selected, reviewer, studen
       ${selectable.length ? `<button class="btn btn-sm btn-quiet" data-action="select-all">Selecionar não críticas (${selectable.length})</button>` : ''}
     </div>
     ${selected.size ? `<div class="batch-bar" role="region" aria-label="Decisão em lote">
-      <b>${selected.size} selecionada(s)</b>
+      <b>${plural(selected.size, 'selecionada', 'selecionadas')}</b>
       <input class="input" id="batch-reviewer" placeholder="Responsável" value="${esc(reviewer)}" maxlength="80" aria-label="Responsável">
       <input class="input" id="batch-note" placeholder="Motivo (obrigatório para descartar)" maxlength="500" aria-label="Observação">
       <button class="btn btn-primary btn-sm" data-action="batch" data-decision="aceitar">Aceitar selecionadas</button>
@@ -214,12 +214,13 @@ function reviewCard(n, { reviewer, studentName, subjectName, editing, selected, 
       ${n.acceptance != null ? `<span title="Estimada por regressão logística treinada com as decisões da tutoria">Chance de aceite <b>${pctText(n.acceptance)}</b></span>` : ''}
       ${n.risk ? `<span title="Chance de queda de atividade nas próximas 2 semanas">Risco previsto <b>${pctText(n.risk.prob)}</b></span>` : ''}
       ${ai.profile ? `<span title="Perfil usado para escolher a abordagem e a oferta de apoio">Perfil <b>${esc(ai.profile)}</b>${ai.profileSource === 'kmeans' ? ' (K-Means)' : ''}</span>` : ''}
-      ${n.escalatedFrom ? `<span class="esc">Escalonado de ${n.escalatedFrom.length} contato(s) sem reação</span>` : ''}
+      ${n.escalatedFrom ? `<span class="esc">Escalonado de ${plural(n.escalatedFrom.length, 'contato', 'contatos')} sem reação</span>` : ''}
     </div>
     <div class="review-body">
       <div>
         <h4>Por que foi sugerida</h4>
         <ul class="reasons">${reasons.map((r) => `<li>${tag('plain', TYPE[r.type] || r.type)}<span>${esc(shortSubject(r.summary))}${r.herdado ? ` <span class="muted small">(sugestão anterior, ${esc(dayMonth(r.desde))})</span>` : ''}</span></li>`).join('')}</ul>
+        <p class="scope-note"><b>O que estes dados permitem concluir:</b> houve mudança na atividade registrada no AVA${periodo ? ` entre ${esc(weekRange(periodo.anterior.inicio, periodo.anterior.fim))} e ${esc(weekRange(periodo.atual.inicio, periodo.atual.fim))}` : ''}, nas disciplinas com coleta completa. Não mostram a causa nem indicam que o aluno vai evadir: por isso quem decide o contato é uma pessoa.</p>
         ${periodo ? `<h4 style="margin-top:14px">Período e qualidade da coleta</h4>
           <div class="chips"><span class="chip">Comparação: ${esc(weekRange(periodo.anterior.inicio, periodo.anterior.fim))} → ${esc(weekRange(periodo.atual.inicio, periodo.atual.fim))}</span>
           ${tag(ev.coleta?.anterior === 'completa' ? 'completa' : 'incompleta', `Semana anterior: coleta ${ev.coleta?.anterior}`)}
@@ -239,6 +240,9 @@ function reviewCard(n, { reviewer, studentName, subjectName, editing, selected, 
       <div class="field"><label for="edit-${esc(n.id)}">Texto ajustado</label><textarea class="textarea" id="edit-${esc(n.id)}">${esc(n.body)}</textarea></div>
       <div class="chips"><button class="btn btn-sm" data-action="ai-draft" data-id="${esc(n.id)}">${icon('sparkle')}Reescrever com IA</button><span class="small muted" id="draft-note-${esc(n.id)}"></span></div>
     </div>
+    <p class="decision-hint">${critical
+      ? '<b>Registrar contato humano</b>: registra que a tutoria falou com o aluno; nada é enviado pelo sistema e, em 7 dias, o acompanhamento verifica se houve atividade no AVA. <b>Descartar</b>: nada acontece; o motivo fica registrado.'
+      : '<b>Aceitar</b>: a mensagem sugerida é agendada no canal e horário do aluno (envio simulado) e abre acompanhamento de 7 dias. <b>Ajustar</b>: o seu texto substitui o sugerido e é o que fica registrado e enviado. <b>Descartar</b>: nada é enviado; o motivo fica registrado e ensina o modelo de aceite.'}</p>
     <div class="review-actions">
       <div class="field"><label for="reviewer-${esc(n.id)}">Responsável</label><input class="input" id="reviewer-${esc(n.id)}" data-reviewer value="${esc(reviewer)}" placeholder="Seu nome" autocomplete="name" maxlength="80"></div>
       <div class="field"><label for="note-${esc(n.id)}">Observação <span class="muted">(obrigatória para descartar)</span></label><input class="input" id="note-${esc(n.id)}" placeholder="${critical ? 'Ex.: liguei e combinamos conversa na quinta' : 'Ex.: aluno já procurou a tutoria'}" maxlength="500"></div>
@@ -369,8 +373,8 @@ export function studentView({ profile, weekly, suggestions, sim, risk, strategy 
         <thead><tr><th>Disciplina</th><th class="num">Semana anterior</th><th class="num">Semana atual</th><th>Pendências por prazo</th><th>Leitura</th></tr></thead>
         <tbody>${weekly.subjects.map((d) => `<tr>
           <td>${esc(shortSubject(d.subjectName))}</td>
-          <td class="num">${d.anterior ? `${d.anterior.eventos} eventos<br><span class="small muted">${d.anterior.diasAtivos} dia(s) ativo(s)</span>` : '<span class="unknown-cell">ausente</span>'}</td>
-          <td class="num">${d.atual ? `${d.atual.eventos} eventos<br><span class="small muted">${d.atual.diasAtivos} dia(s) ativo(s)</span>` : '<span class="unknown-cell">ausente</span>'}</td>
+          <td class="num">${d.anterior ? `${d.anterior.eventos} eventos<br><span class="small muted">${plural(d.anterior.diasAtivos, 'dia ativo', 'dias ativos')}</span>` : '<span class="unknown-cell">ausente</span>'}</td>
+          <td class="num">${d.atual ? `${d.atual.eventos} eventos<br><span class="small muted">${plural(d.atual.diasAtivos, 'dia ativo', 'dias ativos')}</span>` : '<span class="unknown-cell">ausente</span>'}</td>
           <td>${d.pendencias == null ? '<span class="unknown-cell">desconhecidas</span>' : d.pendencias.count ? d.pendencias.items.map((p) => `<div class="small">${esc(p.title)}, prazo ${esc(dayMonth(p.dueDate))}</div>`).join('') : '<span class="small muted">nenhuma</span>'}</td>
           <td>${weeklyTag(d.resultado.estado)}<div class="small" style="margin-top:4px">${d.resultado.estado === 'incompleto' ? esc(d.dadosIncompletos.join('; ')) : esc(d.resultado.motivos.join(' e ') || 'Atividade estável e sem pendências')}</div></td>
         </tr>`).join('')}</tbody>
@@ -466,7 +470,7 @@ export function semester({ sim }) {
   const subjects = Object.fromEntries(sim.subjects.map((s) => [s.id, s]));
   const days = sim.timetable;
   return `
-    ${pageHead('Semestre', 'Grade semanal, calendário de avaliações e próximos marcos da simulação.')}
+    ${pageHead('Semestre', 'Grade semanal, calendário de avaliações e próximos marcos da simulação.', '<button class="btn" data-action="prepare-demo" title="Restaura a base e avança semana a semana até 18/05/2026 (mesmo estado do roteiro)">Preparar cenário da demonstração (18/05)</button>')}
     <div class="grid-main">
       <section class="panel">
         ${panelTitle('Grade semanal', `${sim.class.lessonsPerDay} aulas por dia, de segunda a sexta.`)}
@@ -530,7 +534,7 @@ export function about({ status }) {
 export function eventsDrawer(result, subjectName) {
   return `<div class="drawer-backdrop" data-action="close-drawer"></div>
   <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-    <header><div><h2 id="drawer-title">Eventos de origem</h2><p>${esc(subjectName)}, semana de ${esc(weekRange(result.semana, addDays(result.semana, 6)))}. Aluno <code>${esc(result.aluno)}</code>. ${result.unicos} único(s) de ${result.total} recebido(s).</p></div>
+    <header><div><h2 id="drawer-title">Eventos de origem</h2><p>${esc(subjectName)}, semana de ${esc(weekRange(result.semana, addDays(result.semana, 6)))}. Aluno <code>${esc(result.aluno)}</code>. ${plural(result.unicos, 'evento único', 'eventos únicos')} de ${plural(result.total, 'recebido', 'recebidos')}.</p></div>
       <button class="btn btn-quiet btn-sm" data-action="close-drawer" aria-label="Fechar">${icon('close')}</button></header>
     <div class="drawer-body">
       ${result.eventos.length ? `<table class="table"><thead><tr><th>Data</th><th>Tipo</th><th>ID</th></tr></thead><tbody>

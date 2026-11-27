@@ -92,12 +92,13 @@ function fairness(data) {
     }
     const list = [...groups.values()].map((g) => ({ ...g, flagRate: rate(g.flagged, g.students), suggestionsPerStudent: rate(g.suggestions, g.students), reactionRate: rate(g.reacted, g.closed) }));
     const rates = list.map((g) => g.suggestionsPerStudent).filter((v) => v !== null);
-    const ratio = rates.length > 1 && Math.max(...rates) > 0 ? Math.min(...rates) / Math.max(...rates) : null;
+    const raw = rates.length > 1 && Math.max(...rates) > 0 ? Math.min(...rates) / Math.max(...rates) : null;
+    const ratio = raw === null ? null : Number(raw.toFixed(2)); // o alerta usa o mesmo valor mostrado na tela
     return {
       key: dim.key,
       label: dim.label,
       groups: list,
-      disparityRatio: ratio === null ? null : Number(ratio.toFixed(2)),
+      disparityRatio: ratio,
       alert: ratio !== null && ratio < 0.8,
       note: list.some((g) => g.students < 5) ? 'Há grupos com menos de 5 alunos: diferenças podem ser acaso.' : null
     };

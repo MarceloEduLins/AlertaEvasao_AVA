@@ -139,3 +139,37 @@ test('T37 modo "tudo revisado" (sem categorias automáticas): nada sai sozinho e
   assert.ok(data.notifications.some((n) => n.expired), 'lembretes vencidos ficam registrados como expirados');
   repository.resetData();
 });
+
+test('T38 cenário da demonstração é reproduzível: restaura e avança semana a semana até 18/05', async () => {
+  const first = simulation.prepareDemo();
+  assert.equal(first.simulation.currentDate, '2026-05-18');
+  const snapshot = (d) => ({ auto: d.notifications.filter((n) => n.status === 'auto_sent').length, pending: d.notifications.filter((n) => n.status === 'pending_review').map((n) => n.id).sort().join(','), events: repository.readEvents().length });
+  const a = snapshot(repository.readData());
+  simulation.prepareDemo();
+  assert.deepEqual(snapshot(repository.readData()), a, 'mesma data, mesmo resultado');
+  repository.resetData();
+  for (let i = 0; i < 12; i += 1) simulation.advance(7);
+  assert.deepEqual(snapshot(repository.readData()), a, 'igual a clicar 12 vezes em "Avançar 1 semana"');
+  // Na data da demonstração há poucas quedas recentes: a validação temporal não pode virar número.
+  const risk = riskModel.buildModel();
+  assert.ok(risk.ready);
+  assert.ok(risk.holdout && risk.holdout.positives < 10 && risk.holdout.conclusive === false, 'temporal inconclusiva com menos de 10 quedas');
+  assert.ok(risk.crossValidation && risk.crossValidation.auc > 0.7, 'validação por aluno é a métrica exibida');
+  const invalid = await call(controller.prepareDemo, { body: { date: '2027-01-01' } });
+  assert.equal(invalid.status, 400);
+  repository.resetData();
+});
+
+test('T39 duas decisões simultâneas sobre a mesma sugestão: só a primeira é registrada', async () => {
+  simulation.prepareDemo();
+  const target = repository.listNotifications().find((n) => n.status === 'pending_review' && n.tier === 'atencao');
+  const [a, b] = await Promise.all([
+    call(controller.reviewNotification, { params: { notificationId: target.id }, body: { decision: 'aceitar', reviewer: 'Tutora A' } }),
+    call(controller.reviewNotification, { params: { notificationId: target.id }, body: { decision: 'descartar', reviewer: 'Tutor B', note: 'outro motivo' } })
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409], 'uma decisão vale, a outra recebe 409');
+  const saved = repository.readData().notifications.find((n) => n.id === target.id);
+  assert.equal(saved.review.reviewer, 'Tutora A', 'a primeira decisão é a que fica gravada');
+  assert.equal(saved.status, 'approved');
+  repository.resetData();
+});

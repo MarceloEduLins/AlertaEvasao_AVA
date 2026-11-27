@@ -249,6 +249,14 @@ function advanceSimulation(req, res) {
 function nextSimulationEvent(_req, res) { res.json(simulation.advanceToNextEvent()); }
 function resetSimulation(_req, res) { res.json(simulation.reset()); }
 
+function prepareDemo(req, res) {
+  const date = req.body?.date ?? simulation.DEMO_DATE;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return res.status(400).json({ message: 'Use a data no formato AAAA-MM-DD.' });
+  const data = repository.readData();
+  if (date < data.simulation.startDate || date > data.simulation.endDate) return res.status(400).json({ message: `A data deve estar entre ${data.simulation.startDate} e ${data.simulation.endDate}.` });
+  res.json(simulation.prepareDemo(date));
+}
+
 module.exports = {
   getSystemStatus,
   listClasses,
@@ -269,5 +277,6 @@ module.exports = {
   getSimulation,
   advanceSimulation,
   nextSimulationEvent,
-  resetSimulation
+  resetSimulation,
+  prepareDemo
 };

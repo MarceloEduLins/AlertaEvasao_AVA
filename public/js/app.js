@@ -124,7 +124,7 @@ async function refreshAfterChange() {
 }
 
 async function withBusy(button, task) {
-  const buttons = document.querySelectorAll('[data-action="advance"],[data-action="next-event"],[data-action="reset"]');
+  const buttons = document.querySelectorAll('[data-action="advance"],[data-action="next-event"],[data-action="reset"],[data-action="prepare-demo"]');
   buttons.forEach((b) => { b.disabled = true; });
   if (button) button.setAttribute('aria-busy', 'true');
   try { await task(); } catch (error) { toast(error.message, { error: true }); }
@@ -165,7 +165,7 @@ async function batchDecide(decision) {
     const result = await api.reviewBatch({ ids: [...state.selected], decision, reviewer, note });
     rememberReviewer(reviewer);
     state.selected.clear();
-    toast(`${result.message}${result.skipped.length ? ` ${result.skipped.length} ignorada(s).` : ''}`);
+    toast(`${result.message}${result.skipped.length ? ` ${result.skipped.length} ${result.skipped.length === 1 ? 'ignorada' : 'ignoradas'}.` : ''}`);
     await refreshAfterChange();
   } catch (error) { toast(error.message, { error: true }); }
 }
@@ -224,6 +224,21 @@ document.addEventListener('click', async (event) => {
       lastImport = null;
       await refreshAfterChange();
       toast('Semestre reiniciado.');
+    });
+    renderChrome();
+  } else if (action === 'prepare-demo') {
+    if (state.simulation.simulation.currentDate !== state.simulation.simulation.startDate && !confirm('Preparar o cenário da demonstração? A base é restaurada e o calendário avança semana a semana até 18/05/2026. Decisões feitas até agora são apagadas.')) return;
+    await withBusy(el, async () => {
+      await api.prepareDemo();
+      state.selectedStudentId = null;
+      state.portalStudentId = null;
+      state.editing.clear();
+      state.selected.clear();
+      state.chats = {};
+      state.digestPreview = null;
+      lastImport = null;
+      await refreshAfterChange();
+      toast('Cenário da demonstração pronto: 18/05/2026, avançado semana a semana a partir da base restaurada.');
     });
     renderChrome();
   } else if (action === 'review-one') {
